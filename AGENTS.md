@@ -6,6 +6,8 @@ CrossTab Studio is a survey-analysis app for Google Forms response CSVs (frequen
 
 This file explains how an AI agent or a script can drive the app and save a project file (`.prj`) and a PDF report. Everything goes through one JavaScript object, `window.CTS`, which calls the same functions as the on-screen buttons, so the numbers are identical to those produced by hand.
 
+When a user asks why a figure or an analysis cannot be made (for example, a column cannot be put into a slot), see [TROUBLESHOOTING.md](TROUBLESHOOTING.md) (in Japanese): it lists the usual causes and fixes with the names used on the screen, and which column types each slot accepts.
+
 ## What you need
 
 - A real browser engine that runs JavaScript and WebAssembly (Chromium via Playwright, Puppeteer or Selenium; a browser-extension agent; or a person's browser). Reading the page as text is **not** enough: R only starts inside a browser.
