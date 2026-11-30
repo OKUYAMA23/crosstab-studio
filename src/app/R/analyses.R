@@ -624,6 +624,37 @@ registry_json <- function() {
   })
 }
 
+# 解析ごとの扱い方（asFrom）：この解析だけ、列を別の種類として扱った欄があるとき、その扱い方と影響を受けた人数を注と報告書の文に書く
+as_note <- function(df, s) {
+  from <- s[["asFrom"]]; x <- df[[s$col]]; has <- !is.na(x) & nzchar(trimws(as.character(x)))
+  tn <- function(t) tolower(switch(t, nominal = tr_("単一回答"), ordinal = tr_("順序あり"), multi = tr_("複数回答"), numeric = tr_("数値"), t))
+  if (identical(from, "multi") && identical(s$type, "nominal")) {
+    d <- if (is.null(s[["asDelim"]])) ";" else s[["asDelim"]]
+    n2 <- sum(has & lengths(split_multi(ifelse(has, as.character(x), ""), d)) >= 2)
+    return(trf("この解析では%s（複数回答）を単一回答として扱った。2 つ以上の選択肢を選んだ %d 人は、選んだ組み合わせを 1 つの選択肢とした。", q(s$label), n2))
+  }
+  if (identical(from, "numeric") && identical(s$type, "ordinal"))
+    return(trf("この解析では%s（数値）を順序のある回答として扱い、値ごとに 1 つの選択肢とした。", q(s$label)))
+  if (identical(from, "nominal") && identical(s$type, "ordinal"))
+    return(trf("この解析では%s（単一回答）を順序のある回答として扱い、選択肢の並び（%s）を段階の順とした。", q(s$label), paste(unique(slot_labels(s)), collapse = tr_("、"))))
+  if (identical(s$type, "numeric")) {
+    cn <- clean_number(x); st <- cn$status; fail <- which(st == "fail"); rng <- sum(st == "range")
+    out <- trf("この解析では%s（%s）を数値として扱い、回答から数字を読み取った。", q(s$label), tn(from))
+    if (length(fail)) { ex <- head(unique(as.character(x[fail])), 3); out <- paste0(out, trf("数字として読めない回答 %d 件（%s など）は欠測とした。", length(fail), paste(vapply(ex, q, ""), collapse = tr_("、")))) }
+    if (rng) out <- paste0(out, trf("範囲の回答 %d 件は、範囲の中央の値とした。", rng))
+    return(out)
+  }
+  NULL
+}
+as_notes <- function(res, df, req) {
+  sl <- Filter(function(s) is.list(s) && is.character(s[["asFrom"]]), req$slots)
+  if (!length(sl)) return(res)
+  nt <- unlist(lapply(sl, function(s) as_note(df, s)))
+  if (!length(nt)) return(res)
+  res$asNotes <- A(nt); res$notes <- A(c(nt, unlist(res$notes)))
+  if (is.character(res$report) && length(res$report) == 1) res$report <- paste0(res$report, if (identical(LANG, "en") && !grepl("\\s$", res$report)) " " else "", trimws(paste(nt, collapse = ""), "right"))
+  res
+}
 run_analysis <- function(df, req) {
   a <- ANALYSES[[req$type]]
   if (is.null(a)) stop_user(tr_("この解析の種類（"), req$type, tr_("）は登録されていません。"))
@@ -639,6 +670,7 @@ run_analysis <- function(df, req) {
   if (nrow(d) == 0) stop_user(tr_("絞り込みの条件に合う回答がありません。絞り込みを見直してください。"))
   options(cts.alpha = opt(req, "alpha", 0.05))
   res <- a$fun(d, req)
+  if (!isFALSE(res$ok)) res <- as_notes(res, d, req)
   res$type <- req$type
   # 報告書の文では、設問を省略しない名前（full）で書く。表示名を短く書き換えていても、文は元の質問に沿う
   sl <- req$slots; if (!is.null(req$filter) && length(req$filter$values)) sl <- c(sl, list(req$filter))

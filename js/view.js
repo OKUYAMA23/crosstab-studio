@@ -533,7 +533,7 @@
       if (sd.many) return manyHtml(tab, sd);
       var sl = tab.slots[sd.id], dup = sl.col !== null && dups.indexOf(sl.col) >= 0;
       return '<label class="md-qrow"><span class="md-qlab">' + esc(sd.label) + (sd.hint ? '<small>' + esc(sd.hint) + '</small>' : '') + '</span>' +
-        '<select class="md-in' + (dup ? ' md-dup' : '') + (sl.col === null && !sd.optional ? ' md-empty-sel' : '') + '" data-slot="' + sd.id + '" data-tab="' + tab.id + '"' + (dup ? _t(' data-tip="もう 1 つの欄と同じ設問です。別の設問を選んでください。"') : '') + '>' + varOptions(sd, sl.col) + '</select></label>';
+        '<select class="md-in' + (dup ? ' md-dup' : '') + (sl.col === null && !sd.optional ? ' md-empty-sel' : '') + '" data-slot="' + sd.id + '" data-tab="' + tab.id + '"' + (dup ? _t(' data-tip="もう 1 つの欄と同じ設問です。別の設問を選んでください。"') : '') + '>' + varOptions(sd, sl.col, sl.as) + '</select></label>' + asWarn(tab, sd.id);
     }).join('') + (two && cols.every(function (c) { return c !== null; }) ? '<div class="md-qact"><button class="md-btn md-btn-sm" data-act="swapAt" data-arg="' + tab.id + _t('" data-tip="2 つの設問の役割（行と列など）を入れ替えます。">2 つの設問を入れ替える</button></div>') : '') + '</div>';
   }
   function sectionBody(tab, res) {
@@ -737,17 +737,30 @@
     }
     return h;
   }
-  function varOptions(sd, cur) {
-    var ok = [], ng = [];
+  // 欄に入れる列の一覧。扱い方を変えれば使える列は「この解析だけ扱い方を変えて使う」に、「〔単一回答として扱う〕」の形で並べる（値は「列:扱い方」）
+  function varOptions(sd, cur, curAs) {
+    var ok = [], alt = [], ng = [];
     S.P.vars.forEach(function (x) {
-      var allowed = sd.types.indexOf(x.type) >= 0;
-      (allowed ? ok : ng).push('<option value="' + x.col + '"' + (cur === x.col ? ' selected' : '') + (allowed ? '' : ' disabled') + '>' + esc(x.label) + _t('　〔{0}〕</option>', esc(A.TYPE_NAMES[x.type] || x.type)));
+      var allowed = sd.types.indexOf(x.type) >= 0, cv = A.convsFor(x, sd);
+      if (allowed) ok.push('<option value="' + x.col + '"' + (cur === x.col && !curAs ? ' selected' : '') + '>' + esc(x.label) + _t('　〔{0}〕</option>', esc(A.TYPE_NAMES[x.type] || x.type)));
+      cv.forEach(function (t) { alt.push('<option value="' + x.col + ':' + t + '"' + (cur === x.col && curAs === t ? ' selected' : '') + '>' + esc(x.label) + _t('　〔{0}として扱う〕</option>', esc(A.TYPE_NAMES[t] || t))); });
+      if (!allowed && !cv.length) ng.push('<option value="' + x.col + '" disabled>' + esc(x.label) + _t('　〔{0}〕</option>', esc(A.TYPE_NAMES[x.type] || x.type)));
     });
-    return '<option value="">' + (sd.optional ? _t('（使わない）') : _t('（選んでください）')) + _t('</option><optgroup label="使える列">') + ok.join('') + '</optgroup>' + (ng.length ? _t('<optgroup label="この欄には使えない列">') + ng.join('') + '</optgroup>' : '');
+    return '<option value="">' + (sd.optional ? _t('（使わない）') : _t('（選んでください）')) + _t('</option><optgroup label="使える列">') + ok.join('') + '</optgroup>' +
+      (alt.length ? _t('<optgroup label="この解析だけ扱い方を変えて使う列（データの種類は変わりません）">') + alt.join('') + '</optgroup>' : '') +
+      (ng.length ? _t('<optgroup label="この欄には使えない列">') + ng.join('') + '</optgroup>' : '');
+  }
+  // 扱い方を変えた欄の警告（赤字）。何をどう扱ったかと、影響を受けた人数（計算の結果の注）を出す
+  function asWarn(tab, sid) {
+    var sl = tab.slots[sid]; if (!sl || !sl.as || sl.col === null) return '';
+    var x = A.v(sl.col); if (!x) return '';
+    var res = S.results[tab.id], nt = res && res.ok && res.asNotes ? res.asNotes.filter(function (t) { return t.indexOf(x.label) >= 0 || t.indexOf(x.full || x.label) >= 0; }) : [];
+    var msg = nt.length ? nt.join('') : _t('この解析では「{0}」（{1}）を{2}として扱っています。', x.label, String(A.TYPE_NAMES[x.type] || x.type).toLowerCase(), String(A.TYPE_NAMES[sl.as] || sl.as).toLowerCase());
+    return '<div class="md-aswarn">' + esc(msg) + _t('「データ」タブの列の種類は変わりません。') + '</div>';
   }
   function catsEditor(tab, sid, sl, x) {
     if (!sl.cats.length || (x && !A.isCat(x))) return '';
-    var counts = {}; A.slotCols(sl).map(A.v).filter(Boolean).forEach(function (vv) { (vv.cats || []).forEach(function (c) { counts[c.v] = (counts[c.v] || 0) + c.n; }); });
+    var counts = {}; (x && x.asFrom ? [x] : A.slotCols(sl).map(A.v).filter(Boolean)).forEach(function (vv) { (vv.cats || []).forEach(function (c) { counts[c.v] = (counts[c.v] || 0) + c.n; }); });
     var h = '<div class="md-cats">', blocks = A.catBlocks(sl.cats), bof = function (i) { return blocks.findIndex(function (b) { return b.indexOf(i) >= 0; }); };
     sl.cats.forEach(function (c, i) {
       var merged = c.on && sl.cats.some(function (k, j) { return j !== i && k.on && k.label === c.label; });
@@ -775,15 +788,15 @@
   }
   function paneAnalysis() {
     var tab = A.curTab(); if (!tab) return needTab(_t('解析'));
-    var d = A.def(tab.type), multiNote = tab.type === 'multi' || (tab.type === 'freq' && tab.slots.a.col !== null && A.v(tab.slots.a.col) && A.v(tab.slots.a.col).type === 'multi');
+    var d = A.def(tab.type), multiNote = tab.type === 'multi' || (tab.type === 'freq' && tab.slots.a.col !== null && A.slotVar(tab, 'a') && A.slotVar(tab, 'a').type === 'multi');
     var h = target(tab) + sec(_t('解析の種類'), '<div style="font-weight:700;margin-bottom:2px">' + esc(d.name) + '</div>', hint(d.desc), _t('<button class="md-btn" data-act="changeType">種類を変える</button>'));
     var slotsH = d.slots.map(function (sd) {
       var sl = tab.slots[sd.id];
       // 回帰分析の説明変数は、設問ごとの回答をそのまま使う（まとめた選択肢の一覧は意味を持たないので出さない）
       if (sd.many && sd.types.indexOf('numeric') >= 0) return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (sl.cols.length ? _t('：{0} 個の設問', sl.cols.length) : '') + '</div>' + xDropEditor(tab, sd.id, sl) + hint(_t('説明変数は、それぞれの設問の回答をそのまま使います（「無回答」などは除きます）。単一回答の設問は、選択肢の並びの先頭を基準にします。チェックを外した選択肢を選んだ人は、この解析から除きます。'));
       if (sd.many) return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (sl.cols.length ? _t('：{0} 個の設問（人数は合計）', sl.cols.length) : '') + '</div>' + (sl.cols.length ? catsEditor(tab, sd.id, sl, null) : hint(_t('設問はまだ選ばれていません。中央の解析の欄で選んでください。')));
-      var x = sl.col !== null ? A.v(sl.col) : null;
-      return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (x ? _t('：') + esc(x.label) : '') + '</div>' + (x ? catsEditor(tab, sd.id, sl, x) : hint(_t('設問はまだ選ばれていません。中央の解析の欄で選んでください。')));
+      var x = sl.col !== null ? A.slotVar(tab, sd.id) : null;
+      return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (x ? _t('：') + esc(x.label) : '') + '</div>' + asWarn(tab, sd.id) + (x ? catsEditor(tab, sd.id, sl, x) : hint(_t('設問はまだ選ばれていません。中央の解析の欄で選んでください。')));
     }).join('');
     // 選択肢を直せる欄があるときだけ、直し方の説明を付ける（数値や回帰分析の説明変数だけのときは付けない）
     h += sec(_t('選択肢の設定'), slotsH, slotsH.indexOf('<div class="md-cats">') < 0 ? '' : hint(_t('選択肢の名前は書き換えられます。同じ名前にした選択肢は 1 つにまとめ、チェックを外した選択肢は解析から除きます。') + (multiNote ? _t('複数回答で選んだ人が 1% 未満の回答（自由記述）は、最初から「その他」にまとめています。') : '')));
@@ -814,7 +827,7 @@
     // 選択肢の並び：この解析の表と図の並びを、図を見ながら変える（まとめた選択肢は 1 つとして動かす）
     var ordSlots = Object.keys(tab.slots || {}).filter(function (id) { var sl = tab.slots[id]; return sl && sl.cats && A.figOrderLabels(sl).length > 1; });
     if (ordSlots.length) h += sec(_t('選択肢の並び'), ordSlots.map(function (id) {
-      var sl = tab.slots[id], labs = A.figOrderLabels(sl), vr = sl.col ? A.v(sl.col) : null;
+      var sl = tab.slots[id], labs = A.figOrderLabels(sl), vr = sl.col ? A.slotVar(tab, id) : null;
       return '<div class="md-sub">' + esc(vr ? vr.label : _t('選択肢')) + '</div>' + orderList('fig:' + id, labs.map(function (l) { return { id: l, label: l }; })) + _t('<div class="md-row" style="margin:4px 0 6px"><button class="md-btn md-btn-sm" data-act="figCatOrder" data-arg="{0}:rev" data-tip="選択肢の並びを逆にします。">逆の順</button><button class="md-btn md-btn-sm" data-act="figCatOrder" data-arg="{0}:count" data-tip="人数の多い選択肢から並べます。">人数の多い順</button><button class="md-btn md-btn-sm" data-act="figCatOrder" data-arg="{0}:data" data-tip="「データ」タブで決めた並びに戻します。">データの並び</button></div>', id);
     }).join(''), hint(_t('選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かします。変わるのは、この解析の表と図の並びです。すべての解析で変えるときは、「データ」タブでその列を選んで変えてください。')));
     // グラフの枠：描く範囲を四方の線で囲むか、左と下の軸だけにするか（見つけやすいように、図の種類のすぐ下に置く）

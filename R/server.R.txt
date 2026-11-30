@@ -1,7 +1,7 @@
 # server.R ― 画面（ブラウザ）と R をつなぐ小さなローカルサーバー。127.0.0.1 だけで待ち受ける。
 
 APP_ID <- "CrossTabStudio"
-APP_VERSION <- "0.13.0"
+APP_VERSION <- "0.14.0"
 STORE <- new.env()          # 読み込んだデータ（id → data.frame）
 STATE <- new.env()
 STATE$last_ping <- Sys.time(); STATE$had_client <- FALSE; STATE$bye_at <- NULL
@@ -127,6 +127,11 @@ route <- function(req) {
   if (path == "/api/varinfo") {
     x <- df[[body$col]]
     info <- category_info(x, body$type, if (is.null(body$delim)) ";" else body$delim)
+    # 数値の列を「順序あり」として扱うとき：値の小さい順に並べ、各選択肢に読み取った数値（num）を付ける（得点に使う）
+    if (isTRUE(body$numeric) && length(info$cats)) {
+      nv <- clean_number(vapply(info$cats, function(c) c$v, ""))$value
+      o <- order(is.na(nv), nv); info$cats <- lapply(o, function(i) { c <- info$cats[[i]]; if (!is.na(nv[i])) c$num <- nv[i]; c })
+    }
     return(json_resp(list(ok = TRUE, cats = info$cats, ordinal = info$ordinal)))
   }
   if (path == "/api/timeinfo") {                    # 日時で回に分ける画面用：読み取った日時（1970-01-01 からの分）を古い順に返す

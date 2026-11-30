@@ -100,8 +100,25 @@
 
   // ---------------- 解析
   // spec：{ type, slots: { 欄: 列 | [列, …] }, options: {…}, choices: { 欄: { keep, drop, rename, order } }, reverse: [列], name, figure: {…}, inReport }
+  // 欄の指定は、列（番号・質問文・表示名）か、{ column, as }（この解析だけ列を別の種類として扱う）。
+  //   as を使う欄があるときは、選択肢を回答から作るので Promise を返す（await CTS.addAnalysis(spec) と書けば、どちらでも動く）
+  function slotRef(ref) { return ref && typeof ref === 'object' && !Array.isArray(ref) ? ref : { column: ref }; }
   function addAnalysis(spec) {
     if (!S.data) fail('No data loaded. Call CTS.load() first.');
+    var d0 = A.def(spec.type), asList = [];
+    if (d0) d0.slots.forEach(function (sd) { var r = (spec.slots || {})[sd.id]; if (!sd.many && r && typeof r === 'object' && !Array.isArray(r) && r.as && A.v(col(r.column)).type !== r.as) asList.push({ sid: sd.id, col: col(r.column), as: r.as }); });   // 今の種類と同じ扱い方は指定なしと同じ
+    if (!asList.length) return addAnalysisSync(spec, {});
+    return (async function () {
+      var alts = {};
+      for (var i = 0; i < asList.length; i++) {
+        var a = asList[i], x = A.v(a.col), sd = d0.slots.find(function (s) { return s.id === a.sid; });
+        if (['nominal', 'ordinal', 'numeric'].indexOf(a.as) < 0 || A.convsFor(x, sd).indexOf(a.as) < 0) fail('Column ' + a.col + ' (' + x.label + ', ' + x.type + ') cannot be used as "' + a.as + '" in slot "' + a.sid + '". Possible: ' + (A.convsFor(x, sd).join(', ') || 'none') + '.');
+        alts[a.sid] = await A.altCatsFor(a.col, a.as);
+      }
+      return addAnalysisSync(spec, alts);
+    })();
+  }
+  function addAnalysisSync(spec, alts) {
     var d = A.def(spec.type); if (!d) fail('Unknown analysis type "' + spec.type + '". Use CTS.analyses() to see the types.');
     var tab, before = JSON.stringify(S.P);
     try { A.commit(function () {
@@ -114,9 +131,10 @@
           A.setItems(tab, sd.id, cs);
           if (spec.reverse) tab.slots[sd.id].reverse = [].concat(spec.reverse).map(col).filter(function (c) { return cs.indexOf(c) >= 0; });
         } else {
-          var c = col(ref), x = A.v(c);
-          if (sd.types.indexOf(x.type) < 0) fail('Column ' + c + ' (' + x.label + ', ' + x.type + ') cannot be used in slot "' + sd.id + '" (allowed: ' + sd.types.join(', ') + '). Change the column type with CTS.setColumn() if needed.');
-          A.setSlot(tab, sd.id, c);
+          var rr = slotRef(ref), c = col(rr.column), x = A.v(c);
+          if (rr.as && rr.as !== x.type) { A.applyAs(tab, sd.id, c, rr.as, alts[sd.id] || []); }
+          else if (sd.types.indexOf(x.type) < 0) fail('Column ' + c + ' (' + x.label + ', ' + x.type + ') cannot be used in slot "' + sd.id + '" (allowed: ' + sd.types.join(', ') + '). Change the column type with CTS.setColumn(), or use { column, as } to treat it as another type in this analysis only' + (A.convsFor(x, sd).length ? ' (possible: ' + A.convsFor(x, sd).join(', ') + ')' : '') + '.');
+          else A.setSlot(tab, sd.id, c);
         }
         var ch = (spec.choices || {})[sd.id], sl = tab.slots[sd.id];
         if (ch && sd.many && sd.types.indexOf('numeric') >= 0) { xChoices(sd, sl, ch); return; }
@@ -264,7 +282,7 @@
     (spec.invalidRows || []).forEach(function (r) { if (typeof r === 'object') markRows([r.row], 'invalid', r.note); else markRows([r], 'invalid'); });
     if (spec.flagRows && spec.flagRows.length) markRows(spec.flagRows, 'flag');
     if ((spec.invalidRows || []).length) await A.refreshCounts();
-    var ids = (spec.analyses || []).map(addAnalysis);
+    var ids = []; for (var ai = 0; ai < (spec.analyses || []).length; ai++) ids.push(await addAnalysis(spec.analyses[ai]));
     var res = await wait(spec.timeoutMs);
     var out = { ok: res.every(function (r) { return r.ok || !r.ready; }), version: appVersion(), api: API_VERSION, rows: S.data.nrow, invalid: A.invalidRows().length, analyses: ids, results: res };
     var o = spec.output || { prj: true, pdf: true };

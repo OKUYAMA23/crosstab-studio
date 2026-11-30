@@ -388,3 +388,6 @@ body.md-moving, body.md-moving * { cursor: move !important; user-select: none; }
 
 /* 質問の一覧：種類を選ぶ欄 */
 .md-vars select.md-typesel { width: 100%; min-width: 130px; height: 26px; }
+/* 解析ごとに扱い方を変えた欄の警告（この解析だけ別の種類として扱っている） */
+.md-aswarn { color: #C00000; font-size: 13px; line-height: 1.45; margin: 4px 0 8px; }
+.md-qsel .md-aswarn { margin: -2px 0 8px; }

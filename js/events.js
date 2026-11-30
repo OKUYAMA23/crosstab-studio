@@ -389,7 +389,7 @@
     },
     figCatOrder: function (arg) {
       var p = String(arg).split(':'), tab = A.curTab(), sl = tab && tab.slots[p[0]]; if (!sl) return;
-      var labs = A.figOrderLabels(sl), vr = sl.col ? A.v(sl.col) : null, nOf = {}, first = {};
+      var labs = A.figOrderLabels(sl), vr = sl.col ? A.slotVar(tab, p[0]) : null, nOf = {}, first = {};
       (vr && vr.cats || []).forEach(function (c, k) { nOf[c.v] = c.n; first[c.v] = k; });
       var sumN = function (l) { return sl.cats.filter(function (c) { return c.on && c.label === l; }).reduce(function (s, c) { return s + (nOf[c.v] || 0); }, 0); };
       var pos = function (l) { return Math.min.apply(null, sl.cats.filter(function (c) { return c.label === l; }).map(function (c) { return first[c.v] === undefined ? 1e9 : first[c.v]; })); };
@@ -422,7 +422,7 @@
       var tab = A.curTab(), sl = tab.slots[arg], on = sl.cats.filter(function (c) { return c.on; }), half = Math.ceil(on.length / 2);
       A.commit(function () { var a = on.slice(0, half), b = on.slice(half), la = a.map(function (c) { return c.v; }).join(_t('・')), lb = b.map(function (c) { return c.v; }).join(_t('・')); a.forEach(function (c) { c.label = la; }); b.forEach(function (c) { c.label = lb; }); }, { run: tab.id });
     },
-    catReset: function (arg) { var tab = A.curTab(), d = A.def(tab.type), sd = d.slots.find(function (s) { return s.id === arg; }), sl = tab.slots[arg]; A.commit(function () { sl.cats = sl.cols ? A.defaultCatsMany(sl.cols, sd) : A.defaultCats(A.v(sl.col), sd); }, { run: tab.id }); },
+    catReset: function (arg) { var tab = A.curTab(), d = A.def(tab.type), sd = d.slots.find(function (s) { return s.id === arg; }), sl = tab.slots[arg]; A.commit(function () { sl.cats = sl.cols ? A.defaultCatsMany(sl.cols, sd) : sl.as ? A.defaultCats(A.slotVar(tab, arg), sd) : A.defaultCats(A.v(sl.col), sd); }, { run: tab.id }); },
     fsStep: function (arg) { var f = A.curFig(); if (!f) return; var cur = f.fsTick, i = FS_STEPS.findIndex(function (v) { return v >= cur; }); if (i < 0) i = FS_STEPS.length - 1; if (+arg > 0 && FS_STEPS[i] === cur) i++; else if (+arg < 0) i--; setPath('fig.fsAll', FS_STEPS[clamp(i, 0, FS_STEPS.length - 1)]); },
     pickColor: function (arg, el) { var r = el.getBoundingClientRect(); pickSeriesColor(+arg, r.left - 240, r.bottom + 2); },
     pickPath: function (arg, el) { var r = el.getBoundingClientRect(), none = arg === 'tst.headFill' || arg === 'tst.stripe'; colorPop(Math.min(r.left, window.innerWidth - 250), r.bottom + 2, function (c) { if (c || none) setPath(arg, c); }, none ? _t('色を付けない') : null); },
@@ -806,7 +806,8 @@
       if (needCats && !same) { var d = await A.apiData('/api/varinfo', { col: x.col, type: type === 'multi' ? 'multi' : 'nominal', delim: delim }); if (!d.ok) throw new Error(d.message); cats = d.cats; }
       A.commit(function () {
         x.type = type; x.delim = delim; x.cats = needCats ? cats : [];
-        S.P.tabs.forEach(function (t) { var d2 = A.def(t.type); d2.slots.forEach(function (sd) { var sl = t.slots[sd.id]; if (sl.cols) { if (sl.cols.indexOf(x.col) >= 0 && sd.types.indexOf(type) < 0) A.setItems(t, sd.id, sl.cols.filter(function (c) { return c !== x.col; })); else if (sl.cols.indexOf(x.col) >= 0) A.setItems(t, sd.id, sl.cols); return; } if (sl.col === x.col) t.slots[sd.id] = sd.types.indexOf(type) >= 0 ? { col: x.col, cats: needCats ? A.defaultCats(x, sd) : [] } : { col: null, cats: [] }; }); if (t.filter && t.filter.col === x.col) t.filter = null; });
+        S.P.tabs.forEach(function (t) { var d2 = A.def(t.type); d2.slots.forEach(function (sd) { var sl = t.slots[sd.id]; if (sl.cols) { if (sl.cols.indexOf(x.col) >= 0 && sd.types.indexOf(type) < 0) A.setItems(t, sd.id, sl.cols.filter(function (c) { return c !== x.col; })); else if (sl.cols.indexOf(x.col) >= 0) A.setItems(t, sd.id, sl.cols); return; } if (sl.col === x.col && sl.as && sl.as !== type && A.convsFor(x, sd).indexOf(sl.as) >= 0) return;   // この解析だけの扱い方は、列の種類を変えても保つ（その扱い方がまだ使えるとき）
+          if (sl.col === x.col) t.slots[sd.id] = sd.types.indexOf(type) >= 0 ? { col: x.col, cats: needCats ? A.defaultCats(x, sd) : [] } : { col: null, cats: [] }; }); if (t.filter && t.filter.col === x.col) t.filter = null; });
       }, { quiet: true });
       A.syncResults(); A.render();
     } catch (e) { A.toast(e.message, true); A.render(); }
@@ -853,6 +854,8 @@
     if (el.dataset.slot) {
       var st2 = A.tabById(el.dataset.tab) || tab; if (!st2) return;
       S.ui.sel = st2.id;
+      var sv = el.value.split(':');
+      if (sv[1]) { A.setSlotAs(st2, el.dataset.slot, +sv[0], sv[1]).catch(function (e) { A.toast(e.message, true); A.render(); }); return; }   // この解析だけ扱い方を変える
       A.commit(function () { A.setSlot(st2, el.dataset.slot, el.value === '' ? null : +el.value); }, { run: st2.id });
       return;
     }

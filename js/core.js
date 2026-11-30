@@ -209,7 +209,7 @@
   function curFig() { var t = curTab(); return t && t.figs.length ? t.figs[Math.min(S.ui.selFig, t.figs.length - 1)] : null; }
   function isCat(vr) { return vr && (vr.type === 'nominal' || vr.type === 'ordinal' || vr.type === 'multi'); }
   function defaultCats(vr, sd) {
-    var cats = (vr.cats || []).map(function (c) { return { v: c.v, label: c.v, on: !(sd && sd.excludeSpecial && c.special) }; });
+    var cats = (vr.cats || []).map(function (c) { var o = { v: c.v, label: c.v, on: !(sd && sd.excludeSpecial && c.special) }; if (c.num !== undefined) o.num = c.num; return o; });
     if (vr.type === 'multi') {
       // 複数回答で 1% 未満しか選ばれていない回答は、「その他」に書かれた自由記述とみなして 1 つにまとめておく
       var lim = Math.max(1, Math.floor(vr.n * 0.01)), rare = cats.filter(function (c, i) { return vr.cats[i].n <= lim; });
@@ -256,6 +256,43 @@
     tab.slots[sid] = vr ? { col: col, cats: isCat(vr) ? defaultCats(vr, sd) : [] } : { col: null, cats: [] };
     autoName(tab);
   }
+  // ---- 解析ごとの扱い方（as）：この解析だけ、列を別の種類として扱う。「データ」タブの列の種類は変えないので、ほかの解析に影響しない
+  //   複数回答 → 単一回答（選び方の組み合わせを 1 つの選択肢に）、数値 → 順序あり（値ごとに 1 つの選択肢）、
+  //   単一回答 → 順序あり（今の並びを段階の順に）、単一回答・順序あり → 数値（選択肢から数字を読む）
+  var CONV = { multi: ['nominal'], numeric: ['ordinal'], nominal: ['ordinal', 'numeric'], ordinal: ['numeric'] };
+  // 欄 sd に列 x を入れるときに選べる扱い方。今の種類で入る欄では、複数回答 → 単一回答と、選択肢 → 数値だけを足す
+  function convsFor(x, sd) {
+    if (!x || x.comp) return [];
+    var c = (CONV[x.type] || []).filter(function (t) { return sd.types.indexOf(t) >= 0; });
+    if (sd.types.indexOf(x.type) >= 0) c = c.filter(function (t) { return t === 'numeric' || (x.type === 'multi' && t === 'nominal'); });
+    if (c.indexOf('numeric') >= 0 && !(x.cats || []).some(function (k) { return /[0-9０-９]/.test(k.v); })) c = c.filter(function (t) { return t !== 'numeric'; });
+    return c;
+  }
+  // 欄の列を、この解析での扱い方に合わせた形で返す（扱い方を変えていなければ列そのもの）
+  function slotVar(tab, sid) {
+    var sl = tab.slots[sid], vr = sl && sl.col !== null && sl.col !== undefined ? v(sl.col) : null;
+    if (!vr || !sl.as) return vr;
+    return Object.assign({}, vr, { type: sl.as, delim: sl.as === 'numeric' ? undefined : vr.type === 'multi' ? undefined : vr.delim, cats: sl.as === 'numeric' ? [] : (sl.asCats || []), fix: undefined, unit: undefined, asFrom: vr.type,
+      score: vr.type === 'numeric' ? { mode: 'desc' } : vr.score });
+  }
+  // 扱い方を変えたときの選択肢（R で回答から作る）。複数回答 → 単一回答は選び方の組み合わせ、数値 → 順序ありは値（小さい順）
+  async function altCatsFor(col, as) {
+    var vr = v(col); if (!vr) return [];
+    if ((as === 'nominal' && vr.type === 'multi') || (as === 'ordinal' && vr.type === 'numeric')) {
+      var r = await apiData('/api/varinfo', { col: col, type: 'nominal', numeric: vr.type === 'numeric' }); if (!r.ok) throw new Error(r.message); return r.cats;
+    }
+    return as === 'ordinal' ? clone(vr.cats || []) : [];
+  }
+  function applyAs(tab, sid, col, as, alt) {
+    var d = def(tab.type), sd = d.slots.find(function (s) { return s.id === sid; }), vr = v(col);
+    if (!vr || convsFor(vr, sd).indexOf(as) < 0) throw new Error(_t('この欄では、この列をその扱い方にできません。'));
+    tab.slots[sid] = { col: col, as: as, asCats: alt, cats: alt.length ? defaultCats({ cats: alt, type: as, n: vr.n }, sd) : [] };
+    autoName(tab);
+  }
+  async function setSlotAs(tab, sid, col, as) {
+    var alt = await altCatsFor(col, as);
+    commit(function () { applyAs(tab, sid, col, as, alt); }, { run: tab.id });
+  }
   function newFig() { return Object.assign(Chart.defaults(), clone(S.P.figDefault || {})); }
   function newTab(type) {
     if (S.P.tabs.length >= MAX_TABS) { toast(_t('解析は {0} 個までです。使わない解析を削除してください。', MAX_TABS), true); return null; }
@@ -278,6 +315,12 @@
     var qt = vr.full || vr.header || '';
     return qt && qt !== vr.label ? { full: vr.label, qtext: qt } : { full: vr.label };
   }
+  // 数値の列を順序ありとして扱うとき：選択肢の点は値そのもの（まとめた選択肢は、その群の最初の値）
+  function numPoints(on) {
+    var first = {}; on.forEach(function (c) { if (!(c.label in first)) first[c.label] = c.num; });
+    var p = on.map(function (c) { return first[c.label]; });
+    return p.every(function (x) { return typeof x === 'number' && isFinite(x); }) ? p : null;
+  }
   function buildReq(tab) {
     // 複数回答のクロス集計の図は、凡例に「グループに使った質問」の名前を初めから出す（一度だけ。外したいときは図の設定で外せる）
     if (tab.type === 'multi') (tab.figs || []).forEach(function (f) { if (!f.legTitleInit) { f.legTitle = true; f.legTitleInit = true; } });
@@ -293,10 +336,11 @@
         return;
       }
       if (s.optional && (sl.col === null || sl.col === undefined)) return;       // 任意の欄を使わないとき
-      var vr = v(sl.col);
-      slots[s.id] = Object.assign({ col: vr.col, type: vr.type, delim: vr.delim, label: vr.label }, fullOf(vr), { cats: sl.cats.filter(function (c) { return c.on; }).map(function (c) { return { label: c.label, values: [c.v] }; }) });
+      var vr = slotVar(tab, s.id), on = sl.cats.filter(function (c) { return c.on; });
+      slots[s.id] = Object.assign({ col: vr.col, type: vr.type, delim: vr.delim, label: vr.label }, fullOf(vr), { cats: on.map(function (c) { return { label: c.label, values: [c.v] }; }) });
+      if (vr.asFrom) { slots[s.id].asFrom = vr.asFrom; if (vr.asFrom === 'multi') slots[s.id].asDelim = v(sl.col).delim; }
       if (vr.type === 'numeric') { if (vr.fix) slots[s.id].fix = vr.fix; if (vr.unit) slots[s.id].unit = vr.unit; }
-      var pts = pointsFor(vr, slots[s.id].cats); if (pts) slots[s.id].points = pts;
+      var pts = vr.asFrom === 'numeric' ? numPoints(on) : pointsFor(vr, slots[s.id].cats); if (pts) slots[s.id].points = pts;
     });
     var flt = null;
     if (tab.filter && tab.filter.col !== null && tab.filter.values && tab.filter.values.length) { var fv = v(tab.filter.col); if (fv) flt = Object.assign({ col: fv.col, type: fv.type, delim: fv.delim, label: fv.label }, fullOf(fv), { values: tab.filter.values }); }
@@ -536,7 +580,7 @@
 
   window.App = window.App || {};
   Object.assign(window.App, { theme: theme, setTheme: setTheme, baseProject: baseProject, customGet: customGet, customSet: customSet, defMode: defMode, setDefMode: setDefMode, applyDefaults: applyDefaults, loadUrl: loadUrl, sheetCsvUrl: sheetCsvUrl, xlsxIn: xlsxIn, compVars: compVars, compDefs: compDefs, errLog: errLog, clearErrLog: clearErrLog, logErr: logErr, S: S, MAX_TABS: MAX_TABS, TYPE_NAMES: TYPE_NAMES, $: $, esc: esc, clone: clone, toast: toast, busy: busy, api: api, apiData: apiData, zip: zip, safeName: safeName,
-    v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
+    v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
     buildReq: buildReq, markDirty: markDirty, schedule: schedule, scheduleAll: scheduleAll, syncResults: syncResults, commit: commit, undo: undo, redo: redo, fixSel: fixSel, tableDefaults: tableDefaults,
     pickFile: pickFile, saveBlob: saveBlob, baseName: baseName, loadCsv: loadCsv, handleFile: handleFile, newProject: newProject,
     saveProjectAs: saveProjectAs, listProjects: listProjects, openProjectByName: openProjectByName, exportProjectFile: exportProjectFile, projectJson: projectJson });
