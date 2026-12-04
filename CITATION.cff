@@ -12,8 +12,8 @@ abstract: >-
 authors:
   - family-names: "Okuyama"
     given-names: "Taiga"
-version: 0.14.0
-date-released: 2026-11-30
+version: 0.15.0
+date-released: 2026-12-04
 license: MIT
 url: "https://okuyama23.github.io/crosstab-studio/"
 repository-code: "https://github.com/OKUYAMA23/crosstab-studio"

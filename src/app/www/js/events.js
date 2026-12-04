@@ -855,7 +855,8 @@
       var st2 = A.tabById(el.dataset.tab) || tab; if (!st2) return;
       S.ui.sel = st2.id;
       var sv = el.value.split(':');
-      if (sv[1]) { A.setSlotAs(st2, el.dataset.slot, +sv[0], sv[1]).catch(function (e) { A.toast(e.message, true); A.render(); }); return; }   // この解析だけ扱い方を変える
+      if (sv[1] === 'score') { A.commit(function () { A.setSlot(st2, el.dataset.slot, +sv[0]); }, { run: st2.id }); return; }   // 選択肢の得点で計算する
+      if (sv[1]) { var sdA = A.def(st2.type).slots.find(function (q) { return q.id === el.dataset.slot; }); A.setSlotAs(st2, el.dataset.slot, +sv[0], sv[1], sv[1] === 'numeric' && A.autoNumeric(A.v(+sv[0]), sdA)).catch(function (e) { A.toast(e.message, true); A.render(); }); return; }   // この解析だけ扱い方を変える
       A.commit(function () { A.setSlot(st2, el.dataset.slot, el.value === '' ? null : +el.value); }, { run: st2.id });
       return;
     }

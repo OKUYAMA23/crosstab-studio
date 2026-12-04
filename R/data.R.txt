@@ -247,6 +247,14 @@ order_categories <- function(vals, counts) {
   # 頻度の選択肢（ほぼ毎日・週に2～3回程度・週に1回以下・まったく使用しない など）：多い順
   fk <- freq_order(nv[core])
   if (!is.null(fk)) return(list(order = put(core[fk]), ordinal = TRUE))
+  # 数字の選択肢が大半（3 個以上かつ 2/3 以上）で、「特に決まってない」「わからない」などが混ざるとき：
+  #   数字の選択肢を値の大きい順に並べ（数字だけのときと同じ向き）、数字でない選択肢は最後に置いて、得点を付けない選択肢（special）にする
+  #   「5000円」「５０００」「3,000円」のような書き方も、数字として読める選択肢に数える（範囲の選択肢は数えない）
+  cnv <- clean_number(vals[core]); num2 <- ifelse(cnv$status %in% c("ok", "fixed"), cnv$value, NA_real_); isn <- !is.na(num2)
+  if (sum(isn) >= 3 && mean(isn) >= 2 / 3) {
+    txt <- core[!isn]
+    return(list(order = c(core[isn][order(-num2[isn], -counts[core][isn])], txt[order(-counts[txt])], which(special)[order(-counts[special])]), ordinal = TRUE, extraSpecial = vals[txt]))
+  }
   for (sc in BINARIES) {
     pos <- match(nv[core], norm_label(sc))
     if (!anyNA(pos)) return(list(order = put(core[order(pos)]), ordinal = FALSE))
@@ -267,7 +275,8 @@ category_info <- function(x, type, delim) {
   } else {
     oc <- order_categories(vals, counts); ord <- oc$order; ordinal <- oc$ordinal
   }
-  list(cats = lapply(ord, function(i) list(v = vals[i], n = counts[i], special = grepl(SPECIAL_PATTERN, vals[i], ignore.case = TRUE))),
+  xs <- if (type == "multi") character(0) else oc$extraSpecial
+  list(cats = lapply(ord, function(i) list(v = vals[i], n = counts[i], special = grepl(SPECIAL_PATTERN, vals[i], ignore.case = TRUE) || vals[i] %in% xs)),
        ordinal = ordinal)
 }
 
@@ -285,10 +294,12 @@ clean_number <- function(x, unit = NULL) {
   direct <- suppressWarnings(as.numeric(z))
   okd <- has & !is.na(direct); val[okd] <- direct[okd]; status[okd] <- "ok"
   rest <- which(has & !okd)
+  rule <- rep("", n)   # どの規則で直したか（fw：全角・桁区切り・空白、word：単位や「約」「くらい」など、kan：万・千、range：範囲、time：時間と分）
   if (length(rest)) {
     w <- chartr("０１２３４５６７８９．＋，％〜～－", "0123456789.+,%~~-", z[rest])
     w <- gsub("[[:space:]　]", "", w)
     w <- gsub("(?<=[0-9]),(?=[0-9]{3})", "", w, perl = TRUE)
+    rfw <- grepl("[０-９．，]", z[rest]) | grepl("[[:space:]　]", z[rest]) | grepl("[0-9],[0-9]{3}", z[rest]); w1 <- w   # 全角の数字・桁区切り・空白（範囲の「～」の全角は数えない）
     w <- sub("^(約|およそ|だいたい|大体|ほぼ|おおよそ)", "", w)
     w <- sub("(くらい|ぐらい|位|程度|前後|ほど)$", "", w)
     w <- sub("^(about|around|approx\\.?|approximately|roughly|nearly|almost)", "", w, ignore.case = TRUE)   # 英語の回答
@@ -303,18 +314,35 @@ clean_number <- function(x, unit = NULL) {
       w <- sub(NUM_UNITS, "", w)
       w <- sub("(minutes?|mins?|hours?|hrs?|yearsold|years?|yrs?|times|people|persons?|days?|weeks?|months?|books?|yen|dollars?|usd|ormore|orless|plus|\\+)$", "", w, ignore.case = TRUE)
     }
-    man <- grepl("^-?[0-9]+(\\.[0-9]+)?万$", w)
-    v <- suppressWarnings(as.numeric(sub("万$", "", w))); v[man] <- v[man] * 10000
-    rg <- regmatches(w, regexec("^(-?[0-9]+(?:\\.[0-9]+)?)[^0-9.]{0,4}?(?:~|-|ー|から|－|to)(-?[0-9]+(?:\\.[0-9]+)?)[^0-9]*$", w))
+    # 「万」「千」：「1万」→ 10000、「1.5万」→ 15000、「5千」→ 5000、「1万5千」→ 15000、「1万5000」→ 15000
+    kan <- function(t) {
+      t <- sub("円$", "", t); out <- suppressWarnings(as.numeric(t)); k <- is.na(out)
+      m <- regmatches(t[k], regexec("^(-?[0-9]+(?:\\.[0-9]+)?)万(?:([0-9]+(?:\\.[0-9]+)?)(千)?)?$", t[k]))
+      out[k] <- vapply(m, function(x) if (length(x) < 4) NA_real_ else as.numeric(x[2]) * 10000 + if (nzchar(x[3])) as.numeric(x[3]) * (if (nzchar(x[4])) 1000 else 1) else 0, 0)
+      k <- is.na(out); m <- regmatches(t[k], regexec("^(-?[0-9]+(?:\\.[0-9]+)?)千$", t[k]))
+      out[k] <- vapply(m, function(x) if (length(x) < 2) NA_real_ else as.numeric(x[2]) * 1000, 0)
+      out
+    }
+    w2 <- w; v <- kan(w); man <- !is.na(v) & is.na(suppressWarnings(as.numeric(w)))
+    # 範囲：「3000～5000」「3千～5千円」「5000円～1万円」→ 中央の値
+    rg <- regmatches(w, regexec("^(.+?)(?:~|-|ー|から|－|to)(.+)$", w))
     isr <- lengths(rg) == 3 & is.na(v)
-    if (any(isr)) v[isr] <- vapply(rg[isr], function(m) mean(as.numeric(m[2:3])), 0)
+    if (any(isr)) {
+      rv <- vapply(rg[isr], function(m) {
+        a <- sub(NUM_UNITS, "", sub("(くらい|ぐらい|程度|以上|以下)$", "", m[2])); b <- sub(NUM_UNITS, "", sub("(くらい|ぐらい|位|程度|前後|ほど|以上|以下|未満)$", "", m[3]))
+        x <- kan(c(a, b)); if (anyNA(x)) NA_real_ else mean(x)
+      }, 0)
+      v[isr] <- rv; isr[isr] <- !is.na(rv)
+    }
     if (identical(unit, "min")) { v[ish] <- hv[ish] * 60 }
     else if (identical(unit, "hour")) { v[ish] <- hv[ish]; v[ism] <- mv[ism] / 60 }
     else v[ish & is.na(v)] <- hv[ish & is.na(v)]
     val[rest] <- v
     status[rest] <- ifelse(is.na(v), "fail", ifelse(isr, "range", "fixed"))
+    ok <- !is.na(v)
+    rule[rest] <- ifelse(ok, paste0(ifelse(rfw, "fw;", ""), ifelse(w1 != w2 & !(ish | ism) & !isr, "word;", ""), ifelse(man, "kan;", ""), ifelse(isr, "range;", ""), ifelse((ish | ism) & !isr, "time;", "")), "")
   }
-  list(value = val, status = status)
+  list(value = val, status = status, rule = rule)
 }
 # 利用者が直した値（fix：回答 → 値。値が null なら除外）を反映した数値
 numeric_values <- function(x, fix = NULL, unit = NULL) {
@@ -354,7 +382,11 @@ detect_variable <- function(x, header) {
   asks_num <- grepl("何歳|年齢|何人|何時間|何分|何回|何日|何冊|何円|金額|時間数|人数|回数|半角数字|数字で|数値で", header) ||
               grepl("how (many|much|old|long)|\\bage\\b|number of|in minutes|in hours|enter a number|numbers? only", header, ignore.case = TRUE)
   # 質問文が数を尋ねていても、「1～2人」のような選択肢（そのままでは数値でない回答が半数以上）は選択肢として扱う
-  if (okshare >= 0.8 && (length(unique(numv)) > 11 || (asks_num && mean(cn$status == "ok") >= 0.5 && length(unique(numv)) >= 2))) {
+  #   数を尋ねる質問で、半分以上がそのまま数字の回答なら、「わからない」などが混ざっていても数値にする（読めない回答は「確かめる」で直すか除く）
+  #   数を尋ねていなくても、数字の回答が半分以上で値の種類が多く（12 以上）、数字以外の回答の種類が 20 以下なら数値にする
+  ntext <- length(unique(nn[is.na(cn$value)]))
+  if ((okshare >= 0.8 && length(unique(numv)) > 11) || (asks_num && mean(cn$status == "ok") >= 0.5 && length(unique(numv)) >= 2) ||
+      (okshare >= 0.5 && length(unique(numv)) > 11 && ntext <= 20)) {
     base$type <- "numeric"
     base$summary <- list(min = min(numv), max = max(numv), mean = mean(numv), median = stats::median(numv))
     base$clean <- clean_info(nn, unit); base$unit <- unit
@@ -368,7 +400,9 @@ detect_variable <- function(x, header) {
     info <- category_info(x, "multi", d)
     if (length(info$cats) <= 40) { base$type <- "multi"; base$delim <- d; base$cats <- info$cats; return(base) }
   }
-  if (nu > 20 || (nu > 12 && nu / n > 0.5)) { base$type <- "text"; return(base) }
+  # 回答の種類：数字として読める回答はまとめて 1 種類と数える（「3000」と「5000」は別の種類にしない）
+  nk <- ntext + (length(numv) > 0)
+  if (nk > 20 || (nk > 12 && nk / n > 0.5)) { base$type <- "text"; return(base) }
   info <- category_info(x, "nominal", ";")
   base$type <- if (info$ordinal) "ordinal" else "nominal"
   base$cats <- info$cats

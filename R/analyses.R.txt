@@ -259,7 +259,7 @@ rank_tables <- function(rs, df) {
                            cols = A(c("n", tr_("平均"), tr_("標準偏差"), tr_("中央値"), tr_("第1四分位"), tr_("第3四分位"), tr_("平均順位"))),
                            fmt = A(c("int", "num2", "num2", "num2", "num2", "num2", "num1")), cells = mat(sm)))
     bx <- lapply(levels(g), function(l) { v <- y[g == l]; b <- grDevices::boxplot.stats(v); list(stats = A(b$stats), out = A(b$out), n = length(v)) })
-    out$fig <- list(type = "box", cats = A(levels(g)), box = bx, catTitle = rs$sg$label, valueTitle = rs$sy$label)
+    out$fig <- list(type = "box", cats = A(levels(g)), box = bx, catTitle = rs$sg$label, valueTitle = vlab(rs$sy))
   } else {
     yf <- rs$yf
     tab <- table(g, yf); tab <- tab[, colSums(tab) > 0, drop = FALSE]
@@ -637,22 +637,21 @@ as_note <- function(df, s) {
     return(trf("この解析では%s（数値）を順序のある回答として扱い、値ごとに 1 つの選択肢とした。", q(s$label)))
   if (identical(from, "nominal") && identical(s$type, "ordinal"))
     return(trf("この解析では%s（単一回答）を順序のある回答として扱い、選択肢の並び（%s）を段階の順とした。", q(s$label), paste(unique(slot_labels(s)), collapse = tr_("、"))))
-  if (identical(s$type, "numeric")) {
-    cn <- clean_number(x); st <- cn$status; fail <- which(st == "fail"); rng <- sum(st == "range")
-    out <- trf("この解析では%s（%s）を数値として扱い、回答から数字を読み取った。", q(s$label), tn(from))
-    if (length(fail)) { ex <- head(unique(as.character(x[fail])), 3); out <- paste0(out, trf("数字として読めない回答 %d 件（%s など）は欠測とした。", length(fail), paste(vapply(ex, q, ""), collapse = tr_("、")))) }
-    if (rng) out <- paste0(out, trf("範囲の回答 %d 件は、範囲の中央の値とした。", rng))
-    return(out)
-  }
+  if (identical(s$type, "numeric")) return(trf("この解析では%s（%s）を数値として扱い、回答から数字を読み取った。", q(s$label), tn(from)))   # 直し方の規則は clean_note で続けて書く
   NULL
 }
 as_notes <- function(res, df, req) {
   sl <- Filter(function(s) is.list(s) && is.character(s[["asFrom"]]), req$slots)
-  if (!length(sl)) return(res)
+  # 数値の欄（説明変数などの列も含む）の直し方の規則。解析の関数がすでに書いていれば重ねない
+  nsl <- c(Filter(function(s) is.list(s) && identical(s$type, "numeric") && !is.null(s$col), req$slots),
+           unlist(lapply(req$slots, function(s) if (isTRUE(s[["many"]])) Filter(function(v) identical(v$type, "numeric"), s[["vars"]])), recursive = FALSE))
+  cl <- unlist(lapply(nsl, function(s) { k <- clean_note(df, s); if (is.null(k) || (is.character(res$report) && grepl(k, res$report, fixed = TRUE))) NULL else k }))
   nt <- unlist(lapply(sl, function(s) as_note(df, s)))
-  if (!length(nt)) return(res)
-  res$asNotes <- A(nt); res$notes <- A(c(nt, unlist(res$notes)))
-  if (is.character(res$report) && length(res$report) == 1) res$report <- paste0(res$report, if (identical(LANG, "en") && !grepl("\\s$", res$report)) " " else "", trimws(paste(nt, collapse = ""), "right"))
+  if (length(nt)) res$asNotes <- A(nt)
+  add <- c(nt, cl)
+  if (!length(add)) return(res)
+  res$notes <- A(c(nt, unlist(res$notes), cl))
+  if (is.character(res$report) && length(res$report) == 1) res$report <- paste0(res$report, if (identical(LANG, "en") && !grepl("\\s$", res$report)) " " else "", trimws(paste(add, collapse = ""), "right"))
   res
 }
 run_analysis <- function(df, req) {

@@ -742,6 +742,13 @@
     var ok = [], alt = [], ng = [];
     S.P.vars.forEach(function (x) {
       var allowed = sd.types.indexOf(x.type) >= 0, cv = A.convsFor(x, sd);
+      // 選択肢がほぼ数字の列：数値として扱うのを先頭に出し、得点で計算する使い方は「扱い方を変えて使う」の側に置く
+      if (A.autoNumeric(x, sd)) {
+        ok.push('<option value="' + x.col + ':numeric"' + (cur === x.col && curAs === 'numeric' ? ' selected' : '') + '>' + esc(x.label) + _t('　〔数値として扱う〕</option>'));
+        if (allowed) alt.push('<option value="' + x.col + ':score"' + (cur === x.col && !curAs ? ' selected' : '') + '>' + esc(x.label) + _t('　〔順序あり：選択肢の得点で計算〕</option>'));
+        cv.filter(function (t) { return t !== 'numeric'; }).forEach(function (t) { alt.push('<option value="' + x.col + ':' + t + '"' + (cur === x.col && curAs === t ? ' selected' : '') + '>' + esc(x.label) + _t('　〔{0}として扱う〕</option>', esc(A.TYPE_NAMES[t] || t))); });
+        return;
+      }
       if (allowed) ok.push('<option value="' + x.col + '"' + (cur === x.col && !curAs ? ' selected' : '') + '>' + esc(x.label) + _t('　〔{0}〕</option>', esc(A.TYPE_NAMES[x.type] || x.type)));
       cv.forEach(function (t) { alt.push('<option value="' + x.col + ':' + t + '"' + (cur === x.col && curAs === t ? ' selected' : '') + '>' + esc(x.label) + _t('　〔{0}として扱う〕</option>', esc(A.TYPE_NAMES[t] || t))); });
       if (!allowed && !cv.length) ng.push('<option value="' + x.col + '" disabled>' + esc(x.label) + _t('　〔{0}〕</option>', esc(A.TYPE_NAMES[x.type] || x.type)));
@@ -752,10 +759,15 @@
   }
   // 扱い方を変えた欄の警告（赤字）。何をどう扱ったかと、影響を受けた人数（計算の結果の注）を出す
   function asWarn(tab, sid) {
-    var sl = tab.slots[sid]; if (!sl || !sl.as || sl.col === null) return '';
+    var sl = tab.slots[sid]; if (!sl || sl.col === null || sl.col === undefined) return '';
     var x = A.v(sl.col); if (!x) return '';
+    var sd = A.def(tab.type).slots.find(function (q) { return q.id === sid; });
+    // 選択肢が数字の列を、得点で計算しているとき（自分で選んだとき、または前の版で作った解析）
+    if (!sl.as && A.autoNumeric(x, sd)) return '<div class="md-aswarn">' + esc(_t('「{0}」の選択肢は数字ですが、この解析では選択肢に付けた得点（1, 2, 3 …）で計算しています。金額などの値そのもので計算するには、列の一覧で「〔数値として扱う〕」を選んでください。', x.label)) + '</div>';
+    if (!sl.as) return '';
     var res = S.results[tab.id], nt = res && res.ok && res.asNotes ? res.asNotes.filter(function (t) { return t.indexOf(x.label) >= 0 || t.indexOf(x.full || x.label) >= 0; }) : [];
     var msg = nt.length ? nt.join('') : _t('この解析では「{0}」（{1}）を{2}として扱っています。', x.label, String(A.TYPE_NAMES[x.type] || x.type).toLowerCase(), String(A.TYPE_NAMES[sl.as] || sl.as).toLowerCase());
+    if (sl.asAuto) msg = _t('選択肢が数字なので、この解析では値そのもの（例：「5000」→ 5000）として計算しています。') + (nt.length ? nt.join('') : '') + _t('選択肢に付けた得点で計算するには、列の一覧で「〔順序あり：選択肢の得点で計算〕」を選んでください。');
     return '<div class="md-aswarn">' + esc(msg) + _t('「データ」タブの列の種類は変わりません。') + '</div>';
   }
   function catsEditor(tab, sid, sl, x) {

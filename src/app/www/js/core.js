@@ -209,7 +209,9 @@
   function curFig() { var t = curTab(); return t && t.figs.length ? t.figs[Math.min(S.ui.selFig, t.figs.length - 1)] : null; }
   function isCat(vr) { return vr && (vr.type === 'nominal' || vr.type === 'ordinal' || vr.type === 'multi'); }
   function defaultCats(vr, sd) {
-    var cats = (vr.cats || []).map(function (c) { var o = { v: c.v, label: c.v, on: !(sd && sd.excludeSpecial && c.special) }; if (c.num !== undefined) o.num = c.num; return o; });
+    // 「わからない」「特に決まってない」など得点を付けない選択肢（special）は、除く指定のある欄と、得点で計算する欄（数値も入る欄に順序のある列を入れたとき）では最初から外す
+    var scoreSlot = sd && sd.types.indexOf('numeric') >= 0 && vr.type === 'ordinal';
+    var cats = (vr.cats || []).map(function (c) { var o = { v: c.v, label: c.v, on: !(sd && (sd.excludeSpecial || scoreSlot) && c.special) }; if (c.num !== undefined) o.num = c.num; return o; });
     if (vr.type === 'multi') {
       // 複数回答で 1% 未満しか選ばれていない回答は、「その他」に書かれた自由記述とみなして 1 つにまとめておく
       var lim = Math.max(1, Math.floor(vr.n * 0.01)), rare = cats.filter(function (c, i) { return vr.cats[i].n <= lim; });
@@ -260,6 +262,14 @@
   //   複数回答 → 単一回答（選び方の組み合わせを 1 つの選択肢に）、数値 → 順序あり（値ごとに 1 つの選択肢）、
   //   単一回答 → 順序あり（今の並びを段階の順に）、単一回答・順序あり → 数値（選択肢から数字を読む）
   var CONV = { multi: ['nominal'], numeric: ['ordinal'], nominal: ['ordinal', 'numeric'], ordinal: ['numeric'] };
+  // 選択肢がほぼ数字（「5000」「10000円」など。3 個以上かつ 2/3 以上）の選択肢の列。平均などを使う欄では、得点ではなく数値として扱う
+  function numOpts(x) {
+    if (!x || (x.type !== 'ordinal' && x.type !== 'nominal')) return false;
+    var cs = (x.cats || []).filter(function (k) { return !k.special; }), m = cs.filter(function (k) { return /^\s*-?[0-9０-９][0-9０-９,，.．]*\s*円?\s*$/.test(k.v); }).length;
+    return m >= 3 && m >= cs.length * 2 / 3;
+  }
+  // 数値を入れられる欄に、選択肢がほぼ数字の列を入れるときは、自動で「数値として扱う」にする（得点にしたいときは as: 'score' で選び直す）
+  function autoNumeric(x, sd) { return !!(sd && sd.types.indexOf('numeric') >= 0 && numOpts(x) && convsFor(x, sd).indexOf('numeric') >= 0); }
   // 欄 sd に列 x を入れるときに選べる扱い方。今の種類で入る欄では、複数回答 → 単一回答と、選択肢 → 数値だけを足す
   function convsFor(x, sd) {
     if (!x || x.comp) return [];
@@ -272,7 +282,7 @@
   function slotVar(tab, sid) {
     var sl = tab.slots[sid], vr = sl && sl.col !== null && sl.col !== undefined ? v(sl.col) : null;
     if (!vr || !sl.as) return vr;
-    return Object.assign({}, vr, { type: sl.as, delim: sl.as === 'numeric' ? undefined : vr.type === 'multi' ? undefined : vr.delim, cats: sl.as === 'numeric' ? [] : (sl.asCats || []), fix: undefined, unit: undefined, asFrom: vr.type,
+    return Object.assign({}, vr, { type: sl.as, delim: sl.as === 'numeric' ? undefined : vr.type === 'multi' ? undefined : vr.delim, cats: sl.as === 'numeric' ? [] : (sl.asCats || []), fix: sl.as === 'numeric' ? vr.fix : undefined, unit: undefined, asFrom: vr.type,
       score: vr.type === 'numeric' ? { mode: 'desc' } : vr.score });
   }
   // 扱い方を変えたときの選択肢（R で回答から作る）。複数回答 → 単一回答は選び方の組み合わせ、数値 → 順序ありは値（小さい順）
@@ -283,15 +293,16 @@
     }
     return as === 'ordinal' ? clone(vr.cats || []) : [];
   }
-  function applyAs(tab, sid, col, as, alt) {
+  function applyAs(tab, sid, col, as, alt, auto) {
     var d = def(tab.type), sd = d.slots.find(function (s) { return s.id === sid; }), vr = v(col);
     if (!vr || convsFor(vr, sd).indexOf(as) < 0) throw new Error(_t('この欄では、この列をその扱い方にできません。'));
     tab.slots[sid] = { col: col, as: as, asCats: alt, cats: alt.length ? defaultCats({ cats: alt, type: as, n: vr.n }, sd) : [] };
+    if (auto) tab.slots[sid].asAuto = true;
     autoName(tab);
   }
-  async function setSlotAs(tab, sid, col, as) {
+  async function setSlotAs(tab, sid, col, as, auto) {
     var alt = await altCatsFor(col, as);
-    commit(function () { applyAs(tab, sid, col, as, alt); }, { run: tab.id });
+    commit(function () { applyAs(tab, sid, col, as, alt, auto); }, { run: tab.id });
   }
   function newFig() { return Object.assign(Chart.defaults(), clone(S.P.figDefault || {})); }
   function newTab(type) {
@@ -580,7 +591,7 @@
 
   window.App = window.App || {};
   Object.assign(window.App, { theme: theme, setTheme: setTheme, baseProject: baseProject, customGet: customGet, customSet: customSet, defMode: defMode, setDefMode: setDefMode, applyDefaults: applyDefaults, loadUrl: loadUrl, sheetCsvUrl: sheetCsvUrl, xlsxIn: xlsxIn, compVars: compVars, compDefs: compDefs, errLog: errLog, clearErrLog: clearErrLog, logErr: logErr, S: S, MAX_TABS: MAX_TABS, TYPE_NAMES: TYPE_NAMES, $: $, esc: esc, clone: clone, toast: toast, busy: busy, api: api, apiData: apiData, zip: zip, safeName: safeName,
-    v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
+    v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, numOpts: numOpts, autoNumeric: autoNumeric, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
     buildReq: buildReq, markDirty: markDirty, schedule: schedule, scheduleAll: scheduleAll, syncResults: syncResults, commit: commit, undo: undo, redo: redo, fixSel: fixSel, tableDefaults: tableDefaults,
     pickFile: pickFile, saveBlob: saveBlob, baseName: baseName, loadCsv: loadCsv, handleFile: handleFile, newProject: newProject,
     saveProjectAs: saveProjectAs, listProjects: listProjects, openProjectByName: openProjectByName, exportProjectFile: exportProjectFile, projectJson: projectJson });

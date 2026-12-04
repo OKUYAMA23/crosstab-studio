@@ -8,12 +8,28 @@ score_note <- function(s) if (identical(s$type, "ordinal")) { lev <- unique(slot
   else trf("%sは、選択肢に次の得点を付けて計算した（%s）。", q(s$label), points_text(lev, lev_points(s, lev))) } else NULL
 points_text <- function(lev, pts) paste(paste0(lev, " = ", fmt_pts(pts)), collapse = tr_("、"))
 fmt_pts <- function(p) ifelse(p == round(p), format(round(p), trim = TRUE), format(p, trim = TRUE))
+# 図の値の軸の題：順序のある回答を得点にして計算したときは「（得点）」を付ける（値そのものと読み違えないように）
+vlab <- function(s) if (identical(s$type, "ordinal")) paste0(s$label, tr_("（得点）")) else s$label
+# 数値の回答の直し方（データクリーニング）を、報告書に書ける形の規則で示す。回答ごとの一覧ではなく、どの規則で何件直したかを書く
 clean_note <- function(df, s) {
   if (!identical(s$type, "numeric")) return(NULL)
-  st <- clean_number(df[[s$col]], s$unit)$status; v <- slot_score(df, s)
-  nf <- sum(st %in% c("fixed", "range") & !is.na(v)); nx <- sum(st == "fail" & is.na(v))
-  if (nf + nx == 0) return(NULL)
-  trf("%sは、%s。", q(s$label), paste(c(if (nf) trf("単位や全角文字などを直して数値にした回答 %d 件を含む", nf), if (nx) trf("数値として読めない回答 %d 件は除外した", nx)), collapse = tr_("。")))
+  x <- df[[s$col]]; raw <- as.character(x); cn <- clean_number(x, s$unit); r <- cn$rule; st <- cn$status
+  fix <- s$fix; ukeys <- if (length(fix)) names(fix) else character(0)
+  byu <- !is.na(raw) & raw %in% ukeys                                   # 利用者が「確かめる」で値を決めた回答
+  uval <- if (any(byu)) vapply(fix[match(raw[byu], ukeys)], function(f) !(is.null(f) || !length(f) || is.na(suppressWarnings(as.numeric(f)))), TRUE) else logical(0)
+  cnt <- function(tag) sum(!byu & grepl(tag, r, fixed = TRUE))
+  parts <- c(if ((k <- cnt("fw;"))) trf("全角の数字・桁区切りのカンマ・空白を直した（%d 件）", k),
+             if ((k <- cnt("word;"))) trf("「円」「歳」などの単位や「約」「くらい」などの言葉を外した（%d 件）", k),
+             if ((k <- cnt("kan;"))) trf("「万」「千」を数に直した（例：1万5千 → 15000、%d 件）", k),
+             if ((k <- cnt("range;"))) trf("「3000～5000」のような範囲は中央の値とした（%d 件）", k),
+             if ((k <- cnt("time;"))) trf("「1時間半」のような時間は質問の単位に合わせて数に直した（%d 件）", k))
+  nman <- sum(uval); nfail <- sum(!byu & st == "fail") + sum(!uval)
+  if (!length(parts) && !nman && !nfail) return(NULL)
+  ntot <- sum(!is.na(raw) & nzchar(trimws(raw)))
+  out <- if (length(parts)) trf("%sの回答（全 %d 件）は、次の規則で数値に直した：%s。", q(s$label), ntot, paste(parts, collapse = tr_("、"))) else ""
+  if (nman) out <- paste0(out, trf("%sの回答のうち %d 件は、値を個別に確かめて直した。", q(s$label), nman))
+  if (nfail) out <- paste0(out, trf("%sの回答のうち、数値として読めない回答（「わからない」など）%d 件は分析から除いた。", q(s$label), nfail))
+  out
 }
 desc8 <- function(v) c(length(v), mean(v), if (length(v) > 1) stats::sd(v) else NA, min(v), unname(stats::quantile(v, .25)), stats::median(v), unname(stats::quantile(v, .75)), max(v))
 desc_cols <- function() c("n", tr_("平均"), tr_("標準偏差"), tr_("最小"), tr_("第1四分位"), tr_("中央値"), tr_("第3四分位"), tr_("最大"))
@@ -61,7 +77,7 @@ an_numsum <- function(df, req) {
     list(kind = "grid", title = tr_("度数分布"), corner = if (intbins) sy$label else paste0(sy$label, tr_("（階級）")), rows = A(labs),
          cols = A(if (is.null(g)) c(tr_("度数"), tr_("割合 (%)")) else ser), fmt = A(if (is.null(g)) c("int", "pct") else rep("int", length(ser))),
          cells = mat(if (is.null(g)) cbind(cnt[, 1], cnt[, 1] / n) else cnt), note = if (intbins) tr_("値ごとの度数。") else tr_("階級は「以上・未満」で区切った（最後の階級だけ上端を含む）。")))
-  res$fig <- list(type = "hist", edges = A(br), counts = mat(cnt), series = A(ser), xTitle = sy$label, seriesTitle = if (is.null(g)) "" else sg$label, intBins = intbins,
+  res$fig <- list(type = "hist", edges = A(br), counts = mat(cnt), series = A(ser), xTitle = vlab(sy), seriesTitle = if (is.null(g)) "" else sg$label, intBins = intbins,
                   boxCats = A(if (is.null(g)) sy$label else levels(g)), box = unname(lapply(if (is.null(g)) list(y) else split(y, g), box_of)), catTitle = if (is.null(g)) "" else sg$label)
   tot <- M[nrow(M), ]
   res$headline <- list(hl("n", as.character(n)), hl(tr_("平均"), fmt_num(tot[2])), hl(tr_("標準偏差"), fmt_num(tot[3])), hl(tr_("中央値"), fmt_num(tot[6])))
@@ -90,7 +106,7 @@ mean_setup <- function(df, req) {
   sm <- t(vapply(levels(g), function(l) { v <- y[g == l]; c(length(v), mean(v), if (length(v) > 1) stats::sd(v) else NA, stats::median(v)) }, numeric(4)))
   list(sg = sg, sy = sy, g = g, y = y, n = length(y), sm = sm,
        grid = list(kind = "grid", title = tr_("群ごとの平均"), corner = sg$label, rows = A(levels(g)), cols = A(c("n", tr_("平均"), tr_("標準偏差"), tr_("中央値"))), fmt = A(c("int", "num2", "num2", "num2")), cells = mat(sm)),
-       fig = list(type = "box", cats = A(levels(g)), box = unname(lapply(split(y, g), box_of)), catTitle = sg$label, valueTitle = sy$label, means = A(sm[, 2]), prefer = "mean"))
+       fig = list(type = "box", cats = A(levels(g)), box = unname(lapply(split(y, g), box_of)), catTitle = sg$label, valueTitle = vlab(sy), means = A(sm[, 2]), prefer = "mean"))
 }
 grp_txt <- function(ms) paste0(rownames(ms$sm), tr_("：M = "), fmt_num(ms$sm[, 2]), ", SD = ", fmt_num(ms$sm[, 3]), ", n = ", ms$sm[, 1], collapse = tr_("、"))
 
@@ -218,7 +234,7 @@ an_pearson <- function(df, req) {
   fit <- stats::lm(y ~ x); b <- unname(stats::coef(fit))
   chk <- list(r = r, p = unname(ct$p.value), lo = ci[1], hi = ci[2], b0 = b[1], b1 = b[2])
   res <- list(test = tr_("ピアソンの相関係数"), p = unname(ct$p.value), n = n_info(nrow(df), n))
-  res$fig <- list(type = "scatter", x = A(x), y = A(y), xTitle = sx$label, yTitle = sy$label, fit = A(b))
+  res$fig <- list(type = "scatter", x = A(x), y = A(y), xTitle = vlab(sx), yTitle = vlab(sy), fit = A(b))
   res$grids <- list(list(kind = "grid", title = tr_("相関と回帰直線"), corner = "", rows = A(paste0(sx$label, tr_(" と "), sy$label)), cols = A(c("n", "r", tr_("95% 信頼区間の下限"), tr_("上限"), "p", tr_("切片"), tr_("傾き"))),
                          fmt = A(c("int", "num2", "num2", "num2", "p", "num2", "num2")), cells = mat(matrix(c(n, r, ci, res$p, b), nrow = 1)),
                          note = paste0(tr_("回帰直線は "), sy$label, " = ", fmt_num(b[1]), " + ", fmt_num(b[2]), " × ", sx$label, tr_("。"))))
