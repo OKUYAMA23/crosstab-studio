@@ -202,16 +202,35 @@
   A.rFiles = rFiles; A.pngOf = pngOf; A.svgW = svgW;
   function okTabs() { return S.P.tabs.filter(function (t) { return t.checked && resOf(t) && resOf(t).ok; }); }
   function excelNote(x) { return (x.notes.length ? _t('Excel の関数で再現していないもの：{0}。', x.notes.join(_t('、'))) : '') + (x.skipped.length ? _t('書けなかった解析：{0}。', x.skipped.join(_t('、'))) : ''); }
+  // ☑ を付けた解析の図をすべて保存する（1 個ならそのまま、2 個以上なら ZIP）。fmt：'png' か 'svg'
+  async function figFiles(fmt) {
+    var tabs = okTabs(), out = [], used = {};
+    for (var i = 0; i < tabs.length; i++) {
+      var figs = A.figsOf(tabs[i], resOf(tabs[i])), base = A.safeName(tabs[i].name);
+      if (used[base]) { used[base]++; base += '(' + used[base] + ')'; } else used[base] = 1;
+      for (var k = 0; k < figs.length; k++) {
+        A.busy(true, _t('図を画像にしています（{0} / {1}）', i + 1, tabs.length));
+        try { out.push({ name: base + _t('_図') + (k + 1) + '.' + fmt, blob: fmt === 'svg' ? new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + figs[k].r.svg], { type: 'image/svg+xml' }) : await pngBlob(figs[k]) }); } finally { A.busy(false); }
+      }
+    }
+    return out;
+  }
+  async function saveAllFigs(fmt) {
+    try {
+      var out = await figFiles(fmt);
+      if (!out.length) { A.toast(_t('☑ を付けた解析に図がありません。'), true); return; }
+      if (out.length === 1) { if (await A.saveBlob(out[0].blob, out[0].name, fmt.toUpperCase(), '.' + fmt)) A.toast(_t('図を保存しました。')); return; }
+      var files = []; for (var q = 0; q < out.length; q++) files.push({ name: out[q].name, data: new Uint8Array(await out[q].blob.arrayBuffer()) });
+      if (await A.saveBlob(await A.zip(files), A.baseName() + _t('_図.zip'), 'ZIP', '.zip')) A.toast(_t('図 {0} 個を 1 つの ZIP にまとめて保存しました。', out.length));
+    } catch (e) { A.toast(e && e.name === 'AbortError' ? _t('保存をやめました。') : _t('図を保存できませんでした（{0}）。', e.message), true); }
+  }
   // ☑ を付けた解析の図・Excel・報告書をまとめて書き出す。dir：選んだフォルダー（選べない環境では ZIP にまとめる）
   async function exportAll(dir, opt) {
     var tabs = okTabs(), out = [], used = {}, note = '';
     A.busy(true, _t('書き出しの準備をしています'));
     try {
-      if (opt.figs) for (var i = 0; i < tabs.length; i++) {
-        var figs = A.figsOf(tabs[i], resOf(tabs[i])), base = A.safeName(tabs[i].name);
-        if (used[base]) { used[base]++; base += '(' + used[base] + ')'; } else used[base] = 1;           // 同じ名前の解析があるときは (2) を付ける
-        for (var k = 0; k < figs.length; k++) { A.busy(true, _t('図を画像にしています（{0} / {1}）', i + 1, tabs.length)); try { out.push({ name: base + _t('_図') + (k + 1) + '.png', blob: await pngBlob(figs[k]) }); } finally { A.busy(false); } }
-      }
+      if (opt.figs) out = out.concat(await figFiles('png'));                 // 同じ名前の解析があるときは (2) を付ける
+      if (opt.prj) out.push({ name: A.baseName() + '.prj', blob: new Blob([A.projectJson()], { type: 'application/json' }) });
       if (opt.r) { A.busy(true, _t('R のコードを作っています')); try { (await rFiles(tabs)).forEach(function (f) { out.push({ name: f.name === _t('解析.R') ? A.baseName() + _t('_解析.R') : f.name, blob: new Blob([f.data]) }); }); } finally { A.busy(false); } }
       if (opt.excel) { A.busy(true, _t('Excel ファイルを作っています')); try { var x = await excelBlob(tabs); out.push({ name: A.baseName() + _t('_解析.xlsx'), blob: x.blob }); note = excelNote(x); } finally { A.busy(false); } }
       if (opt.pdf) out.push({ name: A.baseName() + _t('_報告書.pdf'), blob: await A.reportPdf() });
@@ -299,7 +318,7 @@
       var r = el.getBoundingClientRect();
       menu(r.left, r.bottom, [{ name: _t('CSV を開く'), key: 'Ctrl+O', run: act.openCsv }, { name: _t('プロジェクトを開く'), run: act.openProject }, '-',
         { name: _t('上書き保存'), key: 'Ctrl+S', run: act.save, off: !S.data }, { name: _t('名前を付けて保存'), run: act.saveAs, off: !S.data }, { name: _t('プロジェクトをファイルに書き出す'), run: act.projFile, off: !S.data }, '-',
-        { name: _t('まとめて書き出す'), run: act.exportAll, off: !S.P.tabs.length }, '-', { name: _t('設定'), run: act.settings }, { name: _t('このアプリについて'), run: act.about }, { name: _t('ご意見・不具合'), run: act.feedback }]);
+        { name: _t('書き出す…'), run: act.exportDlg, off: !S.data }, '-', { name: _t('設定'), run: act.settings }, { name: _t('このアプリについて'), run: act.about }, { name: _t('ご意見・不具合'), run: act.feedback }]);
     },
     newAnalysis: function () {
       if (!S.data) { A.toast(_t('先に CSV ファイルを入れてください。'), true); return; }
@@ -364,7 +383,7 @@
     anMenu: function (arg, el) {
       var r = el.getBoundingClientRect(); anMenuAt(arg, r.left, r.bottom);
     },
-    checkAll: function (arg) { A.commit(function () { S.P.tabs.forEach(function (t) { t.checked = arg === '1'; }); }); },
+    checkAll: function (arg) { A.commit(function () { S.P.tabs.forEach(function (t) { t.checked = arg === '1'; }); }); act.expRefresh(); },
     goReport: function () { S.ui.view = 'report'; S.ui.rtab = 'export'; A.render(); },
     goTab: function (arg) { setRtab(arg); },
     moreRows: function () { S.ui.rawRows += 500; A.renderCenter(); },
@@ -502,19 +521,37 @@
       try { var x = await excelBlob(tabs); A.busy(false); if (await A.saveBlob(x.blob, A.baseName() + _t('_解析.xlsx'), _t('Excel ブック'), '.xlsx')) A.toast(_t('Excel ファイルを保存しました。') + excelNote(x)); return; } catch (e) { A.toast(e.message, true); }
       A.busy(false);
     },
-    exportAll: function () {
-      var tabs = okTabs(), nfig = tabs.reduce(function (s, t) { return s + t.figs.length; }, 0), canDir = !!window.showDirectoryPicker;
-      if (!tabs.length) { A.toast(_t('☑ を付けた解析のうち、結果が出ているものがありません。解析の見出しのチェックを確かめてください。'), true); return; }
-      modal(_t('まとめて書き出す'), _t('<p>☑ を付けた <b>{0} 件</b>の解析を書き出します。</p><label class="md-check"><input type="checkbox" id="md_ex_fig" checked>図（PNG、{1} 個）　名前は「解析の名前_図1.png」</label><label class="md-check"><input type="checkbox" id="md_ex_xl" checked>Excel ファイル（データと、関数で再現した解析）</label><label class="md-check"><input type="checkbox" id="md_ex_r">R のコード（解析を R の標準の関数で計算し直すスクリプトと、そのデータ）</label><label class="md-check"><input type="checkbox" id="md_ex_pdf" checked>報告書（PDF。文・表・図をすべて含む）</label><label class="md-check"><input type="checkbox" id="md_ex_docx">報告書（Word。表は Word の表で、あとから直せる）</label><label class="md-check"><input type="checkbox" id="md_ex_rep">報告書（テキスト。文と表だけ）</label>', tabs.length, nfig) +
-        '<p class="md-hint" style="margin-top:8px">' + (canDir ? _t('次の画面で書き出し先のフォルダーを選びます。同じ名前のファイルがあるときは上書きします。') : _t('この環境ではフォルダーを選べないため、1 つの ZIP ファイルにまとめて保存します。')) + '</p>',
-        _t('<button class="md-btn" data-act="closeModal">やめる</button><button class="md-btn md-btn-primary" id="md_ex_go">') + (canDir ? _t('フォルダーを選んで書き出す') : _t('ZIP にまとめて保存')) + '</button>', 520);
-      $('#md_ex_go').onclick = async function () {
-        var opt = { figs: $('#md_ex_fig').checked, excel: $('#md_ex_xl').checked, report: $('#md_ex_rep').checked, pdf: $('#md_ex_pdf').checked, docx: $('#md_ex_docx').checked, r: $('#md_ex_r').checked }, dir = null;
-        if (opt.pdf && A.askLocalFonts) A.askLocalFonts();                 // MS 明朝・Times New Roman を使う許可は、押した直後にしかたずねられない
-        if (canDir) { try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { return; } }       // フォルダーを選ぶ画面（OS 標準）
-        closeModal(); exportAll(dir, opt);
-      };
+    // 書き出す画面：形式を選んでから保存する（Office の「エクスポート」と同じ形）
+    exportDlg: function () {
+      if (!S.data) { A.toast(_t('先に CSV ファイルを入れてください。'), true); return; }
+      var fmt = S.ui.expFmt || 'pdf';
+      var d = modal(_t('書き出す'), '<div class="md-exp"><div class="md-exp-list">' + A.exportList(fmt) + '</div><div class="md-exp-body" id="md_exp_body">' + A.exportBody(fmt) + '</div></div>',
+        _t('<button class="md-btn" data-act="closeModal">やめる</button><button class="md-btn md-btn-primary" data-act="expGo">保存…</button>'), 820);
+      d.classList.add('md-exp-modal');
     },
+    expFmt: function (arg) { S.ui.expFmt = arg; var l = $('#md_modal .md-exp-list'), b = $('#md_exp_body'); if (!l || !b) return; l.innerHTML = A.exportList(arg); b.innerHTML = A.exportBody(arg); },
+    expGo: async function () {
+      var fmt = S.ui.expFmt || 'pdf';
+      if (fmt !== 'prj' && !okTabs().length) { A.toast(_t('☑ を付けた解析のうち、結果が出ているものがありません。'), true); return; }
+      if (fmt === 'pdf') A.askLocalFonts();                                  // 字体を使う許可は、押した直後にしかたずねられない
+      if (fmt === 'all') {
+        var opt = Object.assign({ figs: true, excel: true, pdf: true, docx: true, report: true, r: false, prj: false }, S.ui.expAll || {}), dir = null;
+        if (opt.pdf && A.askLocalFonts) A.askLocalFonts();
+        if ((S.ui.expDest || 'zip') === 'dir' && window.showDirectoryPicker) { try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { return; } }
+        closeModal(); exportAll(dir, opt); return;
+      }
+      closeModal();
+      if (fmt === 'pdf') return A.savePdf();
+      if (fmt === 'docx') return A.saveDocx();
+      if (fmt === 'txt') return act.repTxt();
+      if (fmt === 'figs') return saveAllFigs(S.ui.expFig || 'png');
+      if (fmt === 'excel') return act.excelOnly();
+      if (fmt === 'r') return act.rOnly();
+      if (fmt === 'prj') return A.exportProjectFile();
+    },
+    exportAll: function () { act.exportDlg(); S.ui.expFmt = 'all'; act.expFmt('all'); },
+    // 書き出す画面が開いているときに設定が変わったら、右側を作り直す（件数・図の数を合わせる）
+    expRefresh: function () { if ($('#md_exp_body')) act.expFmt(S.ui.expFmt || 'pdf'); },
     // 尺度得点：複数の項目の平均点・合計点を、新しい列として作る
     openUrl: function () {
       var cur = S.P.srcUrl || '';
@@ -691,7 +728,7 @@
       _t('<li>読み込んだデータと結果は、') + (web ? _t('この端末の中') : _t('このパソコンの中')) + _t('だけで扱い、外部に送信しません。AI のサービスにもつないでいません。</li>') +
       _t('<li>Google スプレッドシートの URL から読み込むときは、そのスプレッドシートから回答を受け取るだけで、こちらから何かを送ることはありません。読み込むには、スプレッドシートを「リンクを知っている全員」に共有するか、ウェブに公開する必要があります。</li>') +
       _t('<li>Excel ファイル（.xlsx）は、1 枚目のシートを CSV と同じ形の表に直して読み込みます。日付は「年/月/日 時:分:秒」の文字にします。プロジェクトには、直した表（CSV）を保存します。</li>') +
-      _t('<li>プロジェクトは') + (web ? _t('この端末（ブラウザの中）に保存します。ブラウザのデータを消すと消えるので、大事なものは「ファイルに書き出す」で .prj ファイルにも保存してください。') : _t('アプリのフォルダーの「projects」に保存します。')) + '</li>' +
+      _t('<li>プロジェクトは') + (web ? _t('この端末（ブラウザの中）に保存します。ブラウザのデータを消すと消えるので、大事なものは「ファイル」→「プロジェクトをファイルに書き出す」で .prj ファイルにも保存してください。') : _t('アプリのフォルダーの「projects」に保存します。')) + '</li>' +
       '</ul>' +
       h(_t('解析と計算の方法')) + tbl([_t('解析'), _t('使う R の関数と出力')], A1) +
       h(_t('すべての解析に共通の決まり')) +
@@ -882,6 +919,14 @@
         if (el.dataset.filter === 'col') tab.filter = el.value === '' ? null : { col: +el.value, values: [] };
         else { var fv = A.v(tab.filter.col), val = fv.cats[+el.dataset.idx].v, i = tab.filter.values.indexOf(val); if (el.checked && i < 0) tab.filter.values.push(val); if (!el.checked && i >= 0) tab.filter.values.splice(i, 1); }
       }, { run: tab.id }); return;
+    }
+    // 書き出す画面の選択（図の形式・まとめて保存する中身・保存先）
+    if (el.dataset.expopt) {
+      var eo = el.dataset.expopt.split(':');
+      if (eo[0] === 'fig') { S.ui.expFig = eo[1]; act.expFmt('figs'); }
+      if (eo[0] === 'dest') S.ui.expDest = eo[1];
+      if (eo[0] === 'all') { var ea = S.ui.expAll || { figs: true, excel: true, pdf: true, docx: true, report: true, r: false, prj: false }; ea[eo[1]] = !!el.checked; S.ui.expAll = ea; }
+      return;
     }
     if (el.dataset.holmgroup) { var ht = A.tabById(el.dataset.holmgroup), hv = el.value.trim(); if (!ht || hv === String(ht.holmGroup || '')) return; A.commit(function () { if (hv) ht.holmGroup = hv; else delete ht.holmGroup; }, { quiet: true }); S.holm = null; A.render(); return; }
     if (el.dataset.varlabel) {

@@ -7,7 +7,7 @@
   var realFetch = window.fetch.bind(window), webR = null, rVersion = null, rYear = null, bootErr = null;
   var bootStep = function () {};
   window.CTS_WEB = true;
-  window.CTS_VERSION = '0.15.0';
+  window.CTS_VERSION = '0.16.0';
 
   // ---------------- R（webR）を起動する
   // ホーム画面のアプリとして開いたときは、先に一式を端末に保存する（2 回目からは通信なしで起動できる）
@@ -160,7 +160,7 @@
       if (!nm) return jsonResp({ ok: false, message: _t('プロジェクトの名前を入れてください。') });
       var rec = { name: nm, saved: Date.now(), text: new TextDecoder().decode(bytes) };
       try { var d = await db(); if (d) await store('readwrite', function (os) { return os.put(rec); }); else memStore[nm] = rec; }
-      catch (e) { return jsonResp({ ok: false, message: _t('この端末に保存できませんでした（{0}）。「ファイルに書き出す」で保存してください。', e.message) }); }
+      catch (e) { return jsonResp({ ok: false, message: _t('この端末に保存できませんでした（{0}）。「ファイル」→「プロジェクトをファイルに書き出す」で保存してください。', e.message) }); }
       return jsonResp({ ok: true, name: nm, folder: _t('この端末のブラウザの中') });
     }
     if (path === '/api/proj/list') {

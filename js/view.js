@@ -302,7 +302,7 @@
     var sEditAn = rbStack(rbSmall({ act: 'renameAn', name: _t('名前を変更'), ic: 'rename', tip: _t('選んだ解析の名前を変えます（F2）。図のファイル名にも使われます。'), off: noTab }),
       rbSmall({ act: 'dupTab', name: _t('複製'), ic: 'dup', tip: _t('選んだ解析と同じ設定の解析をもう 1 つ作ります。'), off: noTab }),
       rbSmall({ act: 'delTab', name: _t('削除'), ic: 'del', tip: _t('選んだ解析を削除します（元に戻せます）。'), off: noTab }));
-    var bExport = rbLarge({ act: 'exportAll', name: _t('まとめて書き出す'), ic: 'exportall', tip: _t('☑ を付けた解析の図・Excel ファイル・報告書を、選んだフォルダーに書き出します。'), off: !has || !S.P.tabs.length });
+    var bExport = rbLarge({ act: 'exportDlg', name: _t('書き出す'), ic: 'exportall', tip: _t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを選んで保存します。'), off: !has });
     h.home = gFile + gEdit + rbGroup(_t('解析'), bNew, sEditAn, sOrder, sFold) + rbGroup(_t('書き出し'), bExport);
     var sv = S.ui.selVar !== null ? A.v(S.ui.selVar) : null;
     h.data = rbGroup(_t('取り込み'), rbLarge({ act: 'openCsv', name: _t('CSV を開く'), ic: 'csv', tip: _t('回答の CSV ファイル、または Excel ファイル（.xlsx。1 枚目のシート）を選んで読み込みます（Ctrl+O）。') }),
@@ -343,17 +343,13 @@
           _t('<div class="md-rfield" data-tip="表の線の色です。">線の色<button class="md-colbtn md-colbtn-sm" data-act="pickPath" data-arg="tst.lc"') + (ok ? '' : ' disabled') + '><i style="background:' + (ts ? ts.lc : '#7F7F7F') + '"></i></button></div>')) +
       rbGroup(_t('表の書き出し'), rbStack(rbSmall({ act: 'tblCopy', name: _t('コピー'), ic: 'copy', tip: _t('表をデザインごとコピーします。Word や Excel に貼り付けられます。'), off: !ok }), rbSmall({ act: 'tblCsv', name: _t('CSV で保存'), ic: 'csv', tip: _t('表を CSV ファイルで保存します。'), off: !ok }), rbSmall({ act: 'tblPng', name: _t('画像で保存'), ic: 'png', tip: _t('表を見たままの画像（PNG）で保存します。'), off: !ok })));
     var anyEdited = S.P.tabs.some(function (t) { return t.reportText !== null; });
-    h.export = rbGroup(_t('まとめて'), bExport, rbStack(rbSmall({ act: 'checkAll', arg: '1', name: _t('すべて選ぶ'), ic: 'checkall', tip: _t('すべての解析に ☑ を付けます。'), off: !S.P.tabs.length }), rbSmall({ act: 'checkAll', arg: '0', name: _t('すべて外す'), ic: 'uncheck', tip: _t('すべての解析の ☑ を外します。'), off: !S.P.tabs.length }))) +
+    h.export = rbGroup(_t('書き出し'), rbLarge({ act: 'exportDlg', name: _t('書き出す'), ic: 'exportall', tip: _t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを選んで保存します。'), off: !has }),
+        rbLarge({ act: 'goReport', name: _t('報告書を見る'), ic: 'report', tip: _t('☑ を付けた解析の文と表を 1 つにまとめた報告書を表示します。'), off: !has })) +
+      rbGroup(_t('書き出す解析'), rbStack(rbSmall({ act: 'checkAll', arg: '1', name: _t('すべて選ぶ'), ic: 'checkall', tip: _t('すべての解析に ☑ を付けます。'), off: !S.P.tabs.length }), rbSmall({ act: 'checkAll', arg: '0', name: _t('すべて外す'), ic: 'uncheck', tip: _t('すべての解析の ☑ を外します。'), off: !S.P.tabs.length }))) +
       rbGroup(_t('選んだ図'), rbLarge({ act: 'figPng', name: _t('画像で保存'), ic: 'png', tip: _t('選んだ図を、画面に出ている形と大きさのまま PNG 画像で保存します。'), off: noFig }),
         rbStack(rbSmall({ act: 'figSvg', name: _t('SVG で保存'), ic: 'svg', tip: _t('選んだ図を SVG（拡大しても粗くならない形式）で保存します。'), off: noFig }), rbSmall({ act: 'figCopy', name: _t('図をコピー'), ic: 'copy', tip: _t('選んだ図を画像としてコピーします。'), off: noFig }))) +
-      rbGroup(_t('報告書'), rbLarge({ act: 'goReport', name: _t('報告書を見る'), ic: 'report', tip: _t('☑ を付けた解析の文と表を 1 つにまとめた報告書を表示します。'), off: !has }),
-        rbLarge({ act: 'repDocx', name: _t('Word で保存'), ic: 'docx', tip: _t('報告書を Word ファイル（.docx）で保存します。文は MS 明朝・Times New Roman、表は Word の表（あとから直せる）、図は画像で入ります。'), off: !has }),
-        rbLarge({ act: 'repTxt', name: _t('テキストで保存'), ic: 'txt', tip: _t('報告書を 1 つのテキストファイル（.txt）で保存します。'), off: !has }),
-        rbStack(rbToggle('rep.tables', _t('表を入れる'), 'table', _t('報告書に各解析の表を入れます。'), !has), rbToggle('rep.holm', _t('補正後の p'), 'holm', _t('検定を繰り返したことを考えて、ホルム法で補正した p を一覧に入れます。'), !has),
-          rbSmall({ act: 'resetAllText', name: _t('定型文に戻す'), ic: 'refresh', tip: _t('書き換えた文をすべて、結果から作った定型文に戻します。'), off: !anyEdited }))) +
-      rbGroup(_t('計算の確かめ'), rbLarge({ act: 'excelOnly', name: _t('Excel で保存'), ic: 'excel', tip: _t('データと、☑ を付けた解析を Excel の関数で再現したシートを保存します。'), off: !has || !S.P.tabs.length }) +
-        rbLarge({ act: 'rOnly', name: _t('R のコード'), ic: 'rcode', tip: _t('☑ を付けた解析を R の標準の関数で計算し直すスクリプト（.R）と、そのためのデータ（CSV）を ZIP で保存します。R で実行すると、結果と「アプリの値」を見比べられます。'), off: !has || !S.P.tabs.length })) +
-      rbGroup(_t('プロジェクト'), rbLarge({ act: 'projFile', name: _t('ファイルに書き出す'), ic: 'saveas', tip: _t('プロジェクトを 1 つのファイル（.prj）にして保存します。別の端末やパソコン版でも開けます。'), off: !has }));
+      rbGroup(_t('報告書の中身'), rbStack(rbToggle('rep.tables', _t('表を入れる'), 'table', _t('報告書に各解析の表を入れます。'), !has), rbToggle('rep.holm', _t('補正後の p'), 'holm', _t('検定を繰り返したことを考えて、ホルム法で補正した p を一覧に入れます。'), !has),
+          rbSmall({ act: 'resetAllText', name: _t('定型文に戻す'), ic: 'refresh', tip: _t('書き換えた文をすべて、結果から作った定型文に戻します。'), off: !anyEdited })));
     h.settings = rbGroup(_t('判定と表記'), rbStack(rbSelect(_t('有意水準'), 'set.alpha', [[0.05, _t('5%（0.05）')], [0.01, _t('1%（0.01）')], [0.1, _t('10%（0.10）')]], _t('「有意」と判定する基準です。すべての解析に使われます。'), false, 'num'),
         rbSelect(_t('p の表記'), 'set.lead0', [['true', 'p = 0.012'], ['false', 'p = .012']], _t('p 値の書き方です。投稿先や指導者の指定に合わせます。'), false, 'boolstr'))) +
       rbGroup(_t('図'), rbStack(rbSelect(_t('自動の文字'), 'set.figLang', [['ja', _t('日本語')], ['en', _t('英語')]], _t('軸の名前など、図に自動で入る文字の言語です。'), false),
@@ -685,7 +681,7 @@
       step(5, false, _t('まとめて書き出す'), _t('☑ を付けた解析の図・Excel・報告書を保存します。'), 'exportAll')) +
       sec(_t('今の状態'), hint(!S.data ? _t('データがまだありません。') : _t('データ：{0}（回答 {1} 件、{2} 列）。解析 {3} 件。', S.data.name, S.data.nrow, S.data.ncol, S.P.tabs.length)),
         hint(_t('見出しの ∨ で解析を畳めます。有意な解析は、畳んでいても名前が赤い太字になります。'))) +
-      sec(_t('保存'), hint(_t('「上書き保存」で、データ（CSV の中身）・解析・図と表の設定を 1 つのプロジェクトとしてこの端末（ブラウザの中）に保存します。ブラウザのデータを消すと消えるので、大事なものは「ファイルに書き出す」でも保存してください。次からは「プロジェクトを開く」で、CSV なしで元どおりに開けます。') + (S.projName ? _t('今のプロジェクト：') + S.projName : '')),
+      sec(_t('保存'), hint(_t('「上書き保存」で、データ（CSV の中身）・解析・図と表の設定を 1 つのプロジェクトとしてこの端末（ブラウザの中）に保存します。ブラウザのデータを消すと消えるので、大事なものは「ファイル」→「プロジェクトをファイルに書き出す」でも保存してください。次からは「プロジェクトを開く」で、CSV なしで元どおりに開けます。') + (S.projName ? _t('今のプロジェクト：') + S.projName : '')),
         '<div class="md-row"><button class="md-btn" data-act="save"' + (S.data ? '' : ' disabled') + _t('>上書き保存</button><button class="md-btn" data-act="openProject">プロジェクトを開く</button></div>'));
   }
   // 無効回答とフラッグの一覧（行番号、回答の一部、解除などのボタン）
@@ -910,14 +906,54 @@
     h += sec(_t('書式の使い回し'), _t('<div class="md-row"><button class="md-btn" data-act="tstDefault" data-tip="この表のデザインを、これから作る解析の表の最初の状態にします。">これからの表の既定にする</button><button class="md-btn" data-act="tstApplyAll" data-tip="この表のデザインを、すべての解析の表にそろえます。">すべての表にそろえる</button><button class="md-btn" data-act="tstReset">最初の状態に戻す</button></div>'));
     return h;
   }
+  // ---- 書き出す画面（Office の「エクスポート」と同じ形）：左に形式の一覧、右に選んだ形式の説明と設定
+  var EXP_FMTS; function mkExpFmts() { EXP_FMTS = [
+    ['pdf', 'report', _t('報告書（PDF）'), _t('文・表・図をまとめた報告書。印刷や配布に。')],
+    ['docx', 'docx', _t('報告書（Word）'), _t('あとから文や表を直せる報告書。')],
+    ['txt', 'txt', _t('報告書（テキスト）'), _t('文と表だけのテキスト。ほかの文書に貼り付けるときに。')],
+    ['figs', 'png', _t('図（画像）'), _t('すべての図を PNG か SVG で。')],
+    ['excel', 'excel', _t('Excel'), _t('データと、解析を Excel の関数で再現したシート。')],
+    ['r', 'rcode', _t('R のコード'), _t('解析を R で計算し直すスクリプトとデータ。')],
+    ['prj', 'saveas', _t('プロジェクト（.prj）'), _t('データとすべての設定。別のパソコンで開くときに。')],
+    ['all', 'exportall', _t('すべてまとめて'), _t('選んだものをまとめて ZIP かフォルダーに。')]]; }
+  mkExpFmts(); window.CTS_ONLANG.push(mkExpFmts);
+  function exportList(cur) {
+    return EXP_FMTS.map(function (f) { return '<button class="md-exp-item' + (f[0] === cur ? ' on' : '') + '" data-act="expFmt" data-arg="' + f[0] + '">' + window.icon(f[1], 30) + '<span><b>' + esc(f[2]) + '</b><small>' + esc(f[3]) + '</small></span></button>'; }).join('');
+  }
+  function exportBody(fmt) {
+    var tabs = S.P.tabs.filter(function (t) { return t.checked && S.results[t.id] && S.results[t.id].ok; }), nfig = tabs.reduce(function (n, t) { return n + t.figs.length; }, 0);
+    var f = EXP_FMTS.find(function (x) { return x[0] === fmt; }) || EXP_FMTS[0];
+    var tgt = fmt === 'prj' ? _t('対象：プロジェクト全体（回答のデータ、すべての解析と設定）') : _t('対象：☑ を付けた解析のうち、結果が出ている {0} 件', tabs.length);
+    var h = '<div class="md-exp-title">' + esc(f[2]) + '</div><div class="md-exp-target' + (fmt !== 'prj' && !tabs.length ? ' bad' : '') + '">' + esc(tgt) + (fmt !== 'prj' ? _t('<button class="md-btn md-btn-sm" data-act="checkAll" data-arg="1">すべて選ぶ</button>') : '') + '</div>';
+    var repOpts = fCheck(_t('各解析の表を入れる'), 'rep.tables') + fCheck(_t('ホルム法で補正した p を検定の一覧に入れる'), 'rep.holm');
+    if (fmt === 'pdf') h += hint(_t('「報告書を見る」と同じ内容を PDF にします。文は MS 明朝・Times New Roman（使えない環境では似た字体）、図は画面と同じ形です。')) + repOpts;
+    if (fmt === 'docx') h += hint(_t('Word ファイル（.docx）にします。表は Word の表なので、あとから直せます。図は画像で入ります。')) + repOpts;
+    if (fmt === 'txt') h += hint(_t('文と表を 1 つのテキストファイル（.txt）にします。図は入りません。')) + repOpts;
+    if (fmt === 'figs') {
+      var ff = S.ui.expFig || 'png';
+      h += hint(_t('図 {0} 個を「解析の名前_図1.png」のような名前で保存します。2 個以上のときは 1 つの ZIP にまとめます。画面に出ている形と大きさのままです。', nfig)) +
+        '<div class="md-row" style="gap:12px;margin:6px 0">' + [['png', _t('PNG（画像）')], ['svg', _t('SVG（拡大しても粗くならない）')]].map(function (o) { return '<label class="md-check" style="margin:0"><input type="radio" name="md_expfig" data-expopt="fig:' + o[0] + '"' + (ff === o[0] ? ' checked' : '') + '>' + esc(o[1]) + '</label>'; }).join('') + '</div>' +
+        (ff === 'png' ? grid2(fSelect(_t('画像の細かさ'), 'set.pngScale', [[1, _t('標準')], [2, _t('2 倍（資料向け）')], [4, _t('4 倍（印刷向け）')]], 'num'),
+          fSelect(_t('印刷の幅と解像度'), 'set.pngPrint', [['', _t('指定しない（左の倍率）')], ['84-300', _t('1 段幅 84 mm・300 dpi')], ['84-600', _t('1 段幅 84 mm・600 dpi')], ['174-300', _t('2 段幅 174 mm・300 dpi')], ['174-600', _t('2 段幅 174 mm・600 dpi')]])) : '');
+    }
+    if (fmt === 'excel') h += hint(_t('1 枚目のシートに回答のデータを入れ、右側に ☑ を付けた解析を Excel の関数で再現します。値はコピーではなく式なので、Excel で計算を確かめられます。Excel で再現できない解析は注に書きます。'));
+    if (fmt === 'r') h += hint(_t('☑ を付けた解析を R の標準の関数で計算し直すスクリプト（.R）と、そのためのデータ（CSV）を ZIP で保存します。同じフォルダーで実行すると、R の結果と「アプリの値」を見比べられます。'));
+    if (fmt === 'prj') h += hint(_t('回答のデータ、すべての解析、図と表の設定を 1 つのファイル（.prj）にします。別の端末やパソコン版でも、「ファイル」→「プロジェクトを開く」で開けます。回答のデータが入っているので、扱いに注意してください。'));
+    if (fmt === 'all') {
+      var a = S.ui.expAll || { figs: true, excel: true, pdf: true, docx: true, report: true, r: false, prj: false };
+      var chk = function (k, label) { return '<label class="md-check"><input type="checkbox" data-expopt="all:' + k + '"' + (a[k] ? ' checked' : '') + '>' + esc(label) + '</label>'; };
+      h += hint(_t('チェックを付けたものを、まとめて保存します。')) + chk('pdf', _t('報告書（PDF）')) + chk('docx', _t('報告書（Word）')) + chk('report', _t('報告書（テキスト）')) + chk('figs', _t('図（PNG、{0} 個）', nfig)) + chk('excel', _t('Excel')) + chk('r', _t('R のコード')) + chk('prj', _t('プロジェクト（.prj）')) +
+        (window.showDirectoryPicker ? '<div class="md-row" style="gap:12px;margin:8px 0 0">' + [['zip', _t('1 つの ZIP にまとめる')], ['dir', _t('フォルダーを選んで、その中に保存する')]].map(function (o) { return '<label class="md-check" style="margin:0"><input type="radio" name="md_expdest" data-expopt="dest:' + o[0] + '"' + ((S.ui.expDest || 'zip') === o[0] ? ' checked' : '') + '>' + esc(o[1]) + '</label>'; }).join('') + '</div>' : hint(_t('1 つの ZIP ファイルにまとめて保存します。')));
+    }
+    return h;
+  }
   function paneExport() {
     if (!S.data) return needTab(_t('書き出し'));
     var tab = A.curTab(), res = tab ? S.results[tab.id] : null;
     var h = sec(_t('書き出す解析（☑）'), S.P.tabs.length ? '<div class="md-cats">' + S.P.tabs.map(function (t, i) { var r = S.results[t.id], sig = r && r.ok && r.sig; return '<label class="md-cat" style="cursor:pointer"><input type="checkbox" data-ancheck="' + t.id + '"' + (t.checked ? ' checked' : '') + '><span style="flex:1;padding:4px" class="' + (sig ? 'md-sigtext' : '') + '">' + (i + 1) + '. ' + esc(t.name) + _t('</span><span class="md-n">図 ') + t.figs.length + '</span></label>'; }).join('') + '</div>' : hint(_t('解析がまだありません。')),
       _t('<div class="md-row"><button class="md-btn md-btn-sm" data-act="checkAll" data-arg="1">すべて選ぶ</button><button class="md-btn md-btn-sm" data-act="checkAll" data-arg="0">すべて外す</button></div>'));
-    h += sec(_t('まとめて書き出す'), hint(_t('☑ を付けた解析について、次のものから選んで、選んだフォルダーに書き出します。')),
-      _t('<div class="md-hint" style="color:var(--t-1e2f26)">・図：「解析の名前_図1.png」のように、解析ごとに 1 から番号を付けます。画面に出ている形と大きさのままです。<br>・Excel ファイル：CSV をシートにし、その右側に Excel の関数で解析を再現します（値の貼り付けはしません）。<br>・R のコード：解析を R の標準の関数で計算し直すスクリプトと、そのデータです。<br>・報告書：すべての解析の文と表を、PDF・Word・テキストのいずれかにまとめます。</div>'),
-      '<button class="md-btn md-btn-primary" data-act="exportAll"' + (S.P.tabs.length ? '' : ' disabled') + _t('>まとめて書き出す</button>'));
+    h += sec(_t('書き出す'), hint(_t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを、次の画面で選びます。')),
+      '<button class="md-btn md-btn-primary" data-act="exportDlg"' + (S.data ? '' : ' disabled') + _t('>書き出す…</button>'));
     h += sec(_t('報告書に入れる内容'), fCheck(_t('各解析の表を入れる'), 'rep.tables'), fCheck(_t('ホルム法で補正した p を一覧に入れる'), 'rep.holm'), hint(_t('補正後の p は、検定を何度も行うと偶然に有意となる結果が増える問題に対応するための値です。')));
     if (tab && res && res.ok && res.p !== null && res.p !== undefined && S.P.report.holm) {
       var gl = []; S.P.tabs.forEach(function (t) { var g = holmGroup(t); if (g && gl.indexOf(g) < 0) gl.push(g); });
@@ -995,5 +1031,5 @@
     renderPane();
   }
   Object.assign(A, { settingsHtml: paneSettings, render: render, stopKeep: stopKeep, renderTitle: renderTitle, renderStatus: renderStatus, renderCenter: renderCenter, renderPane: renderPane, applyZoom: applyZoom, tablesOf: tablesOf, tableTsv: tableTsv, tableHtml: tableHtml, tablesSvg: tablesSvg, figsOf: figsOf,
-    reportPlain: reportPlain, ensureHolmAsync: ensureHolmAsync, holmGroup: holmGroup, holmItems: holmItems, repItems: repItems, get: get, autoGrow: autoGrow, RTABS: RTABS, paletteGallery: paletteGallery, repItems: repItems, T_DESIGNS: T_DESIGNS, tableSvgDoc: tableSvgDoc, summaryTable: summaryTable, repMeta: repMeta, citeList: citeList, citeReport: citeReport });
+    reportPlain: reportPlain, exportList: exportList, exportBody: exportBody, ensureHolmAsync: ensureHolmAsync, holmGroup: holmGroup, holmItems: holmItems, repItems: repItems, get: get, autoGrow: autoGrow, RTABS: RTABS, paletteGallery: paletteGallery, repItems: repItems, T_DESIGNS: T_DESIGNS, tableSvgDoc: tableSvgDoc, summaryTable: summaryTable, repMeta: repMeta, citeList: citeList, citeReport: citeReport });
 })();
