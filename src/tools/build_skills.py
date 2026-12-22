@@ -12,11 +12,11 @@ CL = '''## 準備（最初に 1 回）
 アプリの一式を GitHub から取る。手順書の `node cts.mjs` は、すべて `node ~/crosstab-studio/agent/cts.mjs` と読み替える。
 
 ```
-[ -d ~/crosstab-studio ] || git clone -q --depth 1 https://github.com/OKUYAMA23/crosstab-studio.git ~/crosstab-studio
+git -C ~/crosstab-studio pull -q 2>/dev/null || git clone -q --depth 1 https://github.com/OKUYAMA23/crosstab-studio.git ~/crosstab-studio
 node ~/crosstab-studio/agent/cts.mjs
 ```
 
-2 行目で使い方が出れば準備完了。取った `agent/README.md` がこの文書より新しければ、そちらに従う。
+2 行目で使い方が出れば準備完了。取った `~/crosstab-studio/agent/README.md` とこの文書に食い違いがあれば、`agent/README.md` に従う（アプリに合わせて更新されるため）。
 GitHub につながらないときは、別の方法で計算せず、「設定でネットワークの利用を許可するか、アプリ同梱版（ChatGPT 用の ZIP）を添付してほしい」と人に伝えて止まる。
 
 '''

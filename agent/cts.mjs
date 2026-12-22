@@ -54,10 +54,16 @@ async function inspect(file, text) {
   console.log(`# ${name}：回答 ${info.rows} 件、列 ${info.columns}\n# 行番号は、最初の回答を 1 とする（見出しは数えない）\n`);
   for (const c of e.CTS.columns()) {
     const x = e.App.v(c.col), h = one(c.header);
-    console.log(`[${c.col}] ${h}\n    種類 ${c.type}／回答 ${c.n}${info.rows > c.n ? `（空欄 ${info.rows - c.n}）` : ''}${h.length > 20 ? '／設問が長い → columns で短い label を付ける' : ''}`);
+    console.log(`[${c.col}] ${h}\n    種類 ${c.type}／回答 ${c.n}${info.rows > c.n ? `（空欄 ${info.rows - c.n}）` : ''}${h.length > 20 ? '／設問が長い（使う列なら columns で短い label を付ける）' : ''}`);
     if (P.has(c.col)) { console.log('    ※個人情報の可能性（回答は表示しない）: ' + pii.find(p => p.col === c.col).why); continue; }
     if (c.options) {
       console.log('    選択肢（この順）: ' + c.options.slice(0, 25).map(o => `${cut(o.value, 40)}=${o.n}`).join(' | ') + (c.options.length > 25 ? ` | …ほか ${c.options.length - 25} 種類` : ''));
+      if (c.type === 'ordinal' && c.options.length > 1) {
+        console.log(`    得点の向き: 先頭の「${cut(c.options[0].value, 20)}」が最も高い得点になる`);
+        const nums = c.options.map(o => { const m = o.value.normalize('NFKC').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? +m[0] : null; }), all = nums.length > 2 && nums.every(n => n !== null);
+        if (all && c.options.every(o => /^\s*\d+\s*位?\s*$/.test(o.value.normalize('NFKC')))) console.log('    ★数字だけの選択肢。順位を答える設問なら 1 位を先頭に、点数なら高い点を先頭にする（order で指定）');
+        else if (all && nums.every((n, i) => !i || n >= nums[i - 1])) console.log('    ★数が小さい順に並んでいる。金額・時間・量の区分なら、order に多い順で書く（そのままだと、少ないほど高い得点になり、順位の検定の向きが逆になる）');
+      }
       const few = c.options.filter(o => o.n < 5).length; if (c.options.length > 1 && few) console.log(`    注意: 5 人未満の選択肢が ${few} 個`);
     }
     if (c.type === 'numeric') {
@@ -88,7 +94,9 @@ async function catalog(id) {
 const TOP = ['csv', 'title', 'questions', 'columns', 'maskColumns', 'keepColumns', 'maskCells', 'flagRows', 'invalidRows', 'invalidRowsApprovedByUser', 'analyses', 'notes', 'lang'];
 const AN = ['type', 'slots', 'options', 'choices', 'reverse', 'name', 'figure', 'inReport', 'holmGroup', 'question', 'reason', 'kind', 'changeReason'];
 const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
-const sig = a => crypto.createHash('md5').update(JSON.stringify(canon({ t: a.type, s: a.slots, o: a.options || {}, c: a.choices || {}, r: a.reverse || [] }))).digest('hex').slice(0, 10);
+const refs = v => Array.isArray(v) ? v.flatMap(refs) : v && typeof v === 'object' ? refs('column' in v ? v.column : Object.values(v)) : [String(v)];
+const sigOf = plan => a => { const used = refs(a.slots || {}), cols = (plan.columns || []).filter(c => used.includes(String(c.column)) && (c.type || c.order || c.scoring)).map(c => ({ c: String(c.column), t: c.type, o: c.order, s: c.scoring }));
+  return crypto.createHash('md5').update(JSON.stringify(canon({ t: a.type, s: a.slots, o: a.options || {}, c: a.choices || {}, r: a.reverse || [], cols }))).digest('hex').slice(0, 10); };
 const pfmt = p => p == null ? '–' : p < 0.001 ? '< 0.001' : p.toFixed(3);
 
 function check(plan) {
@@ -113,11 +121,11 @@ function check(plan) {
 
 async function run(planFile, out) {
   let plan; try { plan = JSON.parse(fs.readFileSync(planFile, 'utf8')); } catch (x) { stop('plan を読めません（JSON の書き方を確かめてください）: ' + x.message); }
-  const er = check(plan); if (er.length) stop(er);
+  const er = check(plan), sig = sigOf(plan); if (er.length) stop(er);
   out = path.resolve(out || path.join(path.dirname(planFile), 'output')); fs.mkdirSync(out, { recursive: true });
   // 2 回目以降の実行：結果を見たあとで足した解析は「探索的」とする
   const logFile = path.join(out, 'run_log.json'), log = fs.existsSync(logFile) ? JSON.parse(fs.readFileSync(logFile, 'utf8')) : [], first = log[0];
-  if (first) { const known = new Set(first.analyses.map(a => a.sig)); plan.analyses.forEach((a, i) => { if (!known.has(sig(a)) && a.kind === 'confirmatory' && !a.changeReason) er.push(`analyses[${i}]（${a.type}）は、1 回目の結果が出たあとで足すか変えた解析です。kind を exploratory にするか、誤りを直しただけなら changeReason に何を直したかを書いてください。`); }); if (er.length) stop(er); }
+  if (first) { const known = new Set(first.analyses.map(a => a.sig)); plan.analyses.forEach((a, i) => { if (!known.has(sig(a)) && a.kind === 'confirmatory' && !a.changeReason) er.push(`analyses[${i}]（${a.type}）は、1 回目の結果が出たあとで足すか変えた解析です（使う列の種類・並び・配点の変更も含む）。kind を exploratory にするか、誤りを直しただけなら changeReason に何を直したかを書いてください。`); }); if (er.length) stop(er); }
 
   const csv = path.isAbsolute(plan.csv) ? plan.csv : [path.resolve(path.dirname(planFile), plan.csv), path.resolve(plan.csv)].find(f => fs.existsSync(f)) || plan.csv;
   const { e, name, buf, rows } = await open(csv, plan.lang || 'ja'), { CTS, App } = e;
