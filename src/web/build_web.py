@@ -74,3 +74,5 @@ hw = hashlib.md5(b''.join(open(OUT + '/' + f, 'rb').read() for f in wfiles)).hex
 sw = open(WEB + '/pwa/sw.template.js', encoding='utf-8').read().replace('__VERSION__', VERSION + '-' + h).replace('__FILES__', json.dumps(['./'] + files)).replace('__FONTS__', json.dumps(fonts)).replace('__WEBR_VERSION__', hw).replace('__WEBR__', json.dumps(wfiles))
 open(OUT + '/sw.js', 'w', encoding='utf-8').write(sw)
 print('webr files', n, round(size / 1e6, 1), 'MB', '| cache', VERSION + '-' + h, len(files), 'files | webr cache', hw, len(wfiles), 'files')
+# AI 向けの手順書と実行プログラム（agent/）。利用者の端末には保存しないので、sw.js の一覧を作ったあとで写す
+shutil.copytree(WEB + '/agent', OUT + '/agent')

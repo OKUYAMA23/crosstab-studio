@@ -1,0 +1,5 @@
+jsdom.mjs   jsdom 31.3.0 and its dependencies, bundled with esbuild. MIT License. https://github.com/jsdom/jsdom
+            (the synchronous XMLHttpRequest worker is left out)
+resvg.*     @resvg/resvg-wasm. Mozilla Public License 2.0. https://github.com/yisibl/resvg-js
+webr.mjs    webR 0.6.1, Node.js build. MIT License. https://github.com/r-wasm/webr
+            (R itself: see ../../webr/LICENSE.md)

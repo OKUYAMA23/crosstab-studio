@@ -33,7 +33,21 @@ This file explains how an AI agent or a script can drive the app and save a proj
 
 When a user asks why a figure or an analysis cannot be made (for example, a column cannot be put into a slot), see [TROUBLESHOOTING.md](TROUBLESHOOTING.md) (in Japanese): it lists the usual causes and fixes with the names used on the screen, and which column types each slot accepts.
 
-## What you need
+## Start here: analyse a CSV with one command (no browser)
+
+To turn a response CSV and research questions into a `.prj` file and a report, do **not** open the app in a browser. Use the command-line runner in this repository. It runs the same app code and the same R (WebAssembly) in Node.js 22 or later; no browser, network access or `npm install` is needed after cloning.
+
+```
+git clone --depth 1 https://github.com/OKUYAMA23/crosstab-studio.git
+node crosstab-studio/agent/cts.mjs inspect responses.csv
+node crosstab-studio/agent/cts.mjs run plan.json --out output
+```
+
+**Read [agent/README.md](agent/README.md) first** (in Japanese). It is the full procedure: how to read the questions, choose the analyses, write `plan.json`, check the results and what to hand over, with the rules to follow (never compute numbers yourself, decide the analyses before seeing the results, never exclude responses without the person's approval, mask personal information).
+
+The rest of this file is the reference for the analysis catalogue and for driving the app inside a browser through `window.CTS`.
+
+## What you need to drive the app in a browser
 
 - A real browser engine that runs JavaScript and WebAssembly (Chromium via Playwright, Puppeteer or Selenium; a browser-extension agent; or a person's browser). Reading the page as text is **not** enough: R only starts inside a browser.
 - App URL: <https://okuyama23.github.io/crosstab-studio/>. The first load downloads about 22 MB (webR); later loads use the cache.
