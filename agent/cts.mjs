@@ -114,6 +114,7 @@ function check(plan) {
     if (!a.reason) er.push(`${at} に reason（この解析を選んだ理由）を書いてください。`);
     if (!qs.length && (!DESCRIPTIVE.includes(a.type) || a.options?.gof || a.options?.friedman)) er.push(`${at}：調べたいこと（questions）がないので検定はできません。集計（${DESCRIPTIVE.join(', ')}）だけを行い、検定の候補は人に提案してください。`);
     if (!['confirmatory', 'exploratory', 'descriptive'].includes(a.kind)) er.push(`${at} の kind は confirmatory（調べたいことに答える検定）、exploratory（探索的）、descriptive（集計）のどれかです。`);
+    if (a.kind === 'descriptive' && !(DESCRIPTIVE.includes(a.type) || ['alpha', 'factor', 'ca'].includes(a.type)) || a.kind === 'descriptive' && (a.options?.gof || a.options?.friedman)) er.push(`${at} は検定なので descriptive にはできません。confirmatory か exploratory にするか、検定が要らないなら ${DESCRIPTIVE.join('・')} を使ってください（群ごとの割合の表と図は、mwu・kw・chisq の結果にも付きます）。`);
     if (a.kind === 'confirmatory' && !qs.some(q => q.id === a.question)) er.push(`${at} は confirmatory なので、question に調べたいことの id を書いてください。`);
   });
   return er;
