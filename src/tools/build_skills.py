@@ -38,6 +38,8 @@ GP = '''## 準備（最初に 1 回）
 手順書の `node cts.mjs` は、すべて `node <このフォルダー>/agent/cts.mjs` と読み替える。
 
 - ZIP のまま渡されたときは、書き込める作業用のフォルダーに展開してから使う（例：`unzip -q CrossTabStudio_AI.zip -d work`）。
+- 回答のデータ（.csv、.xlsx）と研究計画書（.docx、.pdf、.txt など）は、会話に添付されているか、この ZIP と一緒に 1 つの ZIP にまとめられている（外側の ZIP に、`CrossTabStudio_AI.zip`、回答、計画書が並ぶ）。この文書の入った ZIP の中に足されていることもある。`app/`・`agent/` 以外をすべて探す。両方にあって内容が違うとき、回答のファイルが 2 つ以上あるとき、見つからないときは、人に聞く。
+- Windows で ZIP に入れたファイルは、日本語の名前が文字化けすることがある。中身は使えるので、`回答.csv` のような名前で写してから使う。
 - `node <このフォルダー>/agent/cts.mjs` で使い方が出れば準備完了。
 - `node` が 22 より古い、またはないときは、別の方法で計算せず、そのことを人に伝えて止まる。
 - 計算は 1 分を超えることがある。実行時間に制限があるときは、`nohup node … run plan.json --out 出力 > log.txt 2>&1 &` のように裏で動かし、`log.txt` に「保存先」が出るまで待つ。
@@ -47,7 +49,7 @@ GP = '''## 準備（最初に 1 回）
 '''
 def z(path, files):
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as f:
-        for arc, src in files: f.write(src, arc) if os.path.exists(str(src)) else f.writestr(arc, src)
+        for arc, src in files: f.write(src, arc) if os.path.isabs(str(src)) and os.path.exists(str(src)) else f.writestr(arc, src)
     print(path, round(os.path.getsize(path) / 1e6, 1), 'MB', len(files), 'files')
 os.makedirs(OUT, exist_ok=True)
 z(OUT + '/' + NAME + '-claude.zip', [(NAME + '/SKILL.md', HEAD + CL)])
