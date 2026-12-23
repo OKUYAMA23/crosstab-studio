@@ -99,6 +99,39 @@ const sigOf = plan => a => { const used = refs(a.slots || {}), cols = (plan.colu
   return crypto.createHash('md5').update(JSON.stringify(canon({ t: a.type, s: a.slots, o: a.options || {}, c: a.choices || {}, r: a.reverse || [], cols }))).digest('hex').slice(0, 10); };
 const pfmt = p => p == null ? '–' : p < 0.001 ? '< 0.001' : p.toFixed(3);
 
+// ---------------- 図の指定（figure）。合わない指定があっても止めない。使えるものに置き換え、何が違うかを warn に残して、あとで人に伝える
+const PATS = { 斜線: 'diag', 逆斜線: 'back', 横線: 'horiz', 縦線: 'vert', 格子: 'cross', 斜め格子: 'xhatch', 点: 'dots', 大きな点: 'bigdots', 破線: 'dash', 波線: 'wave', 市松: 'check', れんが: 'brick', なし: 'none' }, MARKS = { 丸: 'circle', 四角: 'square', 三角: 'tri', ひし形: 'diamond', なし: 'none' };
+function kindKey(k) { const N = Chart.KIND_NAMES, s = String(k).trim(); return N[s] ? s : Object.keys(N).find(x => N[x] === s || N[x] === s.replace(/グラフ$|図$/, '')) || null; }
+function setFigure(e, id, spec) {
+  const warn = [], t = e.App.tabById(id), f = t.figs[0], m = Chart.model(e.App.S.results[id]), S = { ...spec }, jp = k => Chart.KIND_NAMES[k] || k; if (!f || !m) return Object.keys(S).length ? ['この解析には図がない。'] : [];
+  const usable = () => '使える図：' + Chart.kinds(m).map(k => `${k}（${jp(k)}）`).join('、');
+  if (S.kind != null) {
+    const k = kindKey(S.kind); if (k && Chart.kinds(m).includes(k)) f.kind = k;
+    else { f.kind = null; const why = k && (Chart.offKinds(m).find(x => x[0] === k) || [])[1]; warn.push(`「${k ? jp(k) : S.kind}」は${k ? 'この解析では使えない' : 'ない図の名前'}ため、「${jp(Chart.kindOf(m, f))}」にした。${why || ''}${usable()}`); }
+  }
+  const known = Object.keys(Chart.defaults()); delete S.kind;
+  for (const k of ['order', 'patterns', 'marks']) if (S[k] !== undefined) { f['_' + k] = S[k]; delete S[k]; }
+  Object.keys(S).filter(k => !known.includes(k)).forEach(k => { warn.push(`図の設定に「${k}」という項目はないので、無視した。`); delete S[k]; });
+  Object.assign(f, S); if (S.colors && S.colorMode === undefined) f.colorMode = 'series';
+  const keys = () => Chart.colorKeys(m, f), dims = Chart.dimsOf(m, f), put = (n, o) => { f.styles = { ...f.styles, [n]: { ...(f.styles || {})[n], ...o } }; };
+  const names = (o, what) => Object.keys(o || {}).filter(n => { if (keys().includes(n)) return true; warn.push(`${what}の「${n}」は、この図の系列の名前にないので、無視した。使える名前：${keys().join('、')}`); return false; });
+  names(S.colors, '色（colors）'); names(S.styles, '書式（styles）');
+  if (f._patterns) names(f._patterns, '模様（patterns）').forEach(n => { const v = f._patterns[n], p = PATS[v] || v; if (p === 'none' || Chart.PATTERNS[p]) put(n, { pat: p }); else warn.push(`模様「${v}」はないので、無視した。使える模様：${Object.keys(PATS).join('、')}`); });
+  if (f._marks) names(f._marks, '点の形（marks）').forEach(n => { const v = f._marks[n], p = MARKS[v] || v; if (Object.values(MARKS).includes(p)) put(n, { mk: p }); else warn.push(`点の形「${v}」はないので、無視した。使える形：${Object.keys(MARKS).join('、')}`); });
+  if (f._order) for (const list of (Array.isArray(f._order[0]) ? f._order : [f._order])) {
+    const d = [dims.cat, dims.ser].filter(Boolean).find(x => list.every(n => Chart.dimNames(m, x).includes(n)));
+    if (d) f.ord = { ...f.ord, [d]: list }; else warn.push(`並び（order）の「${list.join('、')}」は、この図で並べ替えられる名前と合わないので、無視した。使える名前：${[dims.cat, dims.ser].filter(Boolean).map(x => Chart.dimNames(m, x).join('、')).join(' ／ ') || 'なし'}`);
+  }
+  ['_order', '_patterns', '_marks'].forEach(k => delete f[k]);
+  let r = Chart.render(m, f, e.App.S.P.settings.figLang); if (r.outside) {
+    // どの値が外れたかも書く（除外した極端な回答と取り違えて人に伝えないように）
+    const out = (m.box || []).flatMap((b, i) => (b.raw || []).filter(v => (Number.isFinite(f.min) && f.min !== null && v < f.min) || (Number.isFinite(f.max) && f.max !== null && v > f.max)).map(v => `${(m.cats.length ? m.cats : m.boxCats || [])[i] || ''} ${v.toLocaleString('en-US')}`.trim()));
+    warn.push(`軸の範囲の外にある ${r.outside} 個の点は、図に出ていない（${out.length && out.length <= 10 ? '値：' + out.join('、') + '。' : ''}計算には入っている。図の題にも書いた）。人に伝えるときは、この値を書く。`);
+  }
+  if (r.omitted && f.labels !== false) warn.push(`場所が足りず、${r.omitted} か所の数値を図に書いていない（表にはある）。h や w を大きくすると入ることがある。`);
+  return warn;
+}
+
 function check(plan) {
   const er = [], qs = plan.questions || [];
   Object.keys(plan).filter(k => !TOP.includes(k)).forEach(k => er.push(`plan に「${k}」という項目はありません。使える項目: ${TOP.join(', ')}`));
@@ -139,14 +172,16 @@ async function run(planFile, out) {
   for (const c of plan.columns || []) { try { await CTS.setColumn(c.column, c); } catch (x) { er.push(`columns の列 ${c.column}: ${x.message}`); } }
   const marks = k => (plan[k] || []).map(r => typeof r === 'number' ? { row: r } : r);
   try { for (const r of marks('flagRows')) await CTS.markFlag([r.row]); for (const r of marks('invalidRows')) await CTS.markInvalid([r.row], r.note); } catch (x) { er.push(x.message); }
-  App.commit(() => { App.S.P.title = String(plan.title); }, { quiet: true });
+  App.commit(() => { App.S.P.title = String(plan.title); App.S.P.purpose = (plan.questions || []).map(q => /^(仮説|問い?|Q|RQ|H)\s*\d/i.test(q.text) ? q.text : `${q.id}：${q.text}`).join('\n'); App.S.P.remarks = (plan.notes || []).join('\n'); }, { quiet: true });
   const items = [];
   for (const [i, a] of plan.analyses.entries()) {
-    const s = { type: a.type, slots: a.slots, options: a.options, choices: a.choices, reverse: a.reverse, name: a.name, figure: a.figure, inReport: a.inReport, holmGroup: a.holmGroup };
+    const s = { type: a.type, slots: a.slots, options: a.options, choices: a.choices, reverse: a.reverse, name: a.name, inReport: a.inReport, holmGroup: a.holmGroup };
     if (a.kind === 'exploratory') { if (a.name && !/探索的/.test(a.name)) s.name = a.name + '（探索的）'; if (!s.holmGroup) s.holmGroup = '探索的'; }
     try { items.push({ a, id: await CTS.addAnalysis(s) }); } catch (x) { er.push(`analyses[${i}]（${a.type}）: ${x.message}` + (/cannot be used as/.test(x.message) ? ' → 列の種類が欄に入る場合（ordinal の列は nominal の欄にも入る）は、as を外して列番号だけを書いてください。' : '')); }
   }
   if (er.length) { e.close(); stop(er); }
+  await CTS.wait(600000);
+  App.commit(() => { for (const t of items) t.figWarn = t.a.figure ? setFigure(e, t.id, t.a.figure) : []; }, { quiet: true });
   const res = await CTS.wait(600000), by = id => res.find(r => r.id === id), columns = CTS.columns();
 
   // ---- 保存
@@ -173,6 +208,7 @@ async function run(planFile, out) {
   (plan.questions || []).forEach(q => sec(`${q.id}：${q.text}`, items.filter(t => t.a.question === q.id)));
   sec(plan.questions?.length ? 'そのほか' : '集計', items.filter(t => !(plan.questions || []).some(q => q.id === t.a.question)));
   (plan.questions || []).filter(q => !items.some(t => t.a.question === q.id)).forEach(q => L.push(`**${q.id}：${q.text}** には、対応する解析がありません。`, ''));
+  if (items.some(t => t.figWarn.length)) L.push('## 図の指定どおりにならなかった所', '', ...items.flatMap((t, i) => t.figWarn.map(w => `- ${i + 1}. ${by(t.id).name}：${w}`)), '');
   L.push('## データの扱い', '');
   (plan.columns || []).forEach(c => { const w = []; if (c.type) w.push(`種類を「${TYPE[c.type]}」にした`); if (c.label) w.push(`表示名を「${c.label}」にした`); if (c.order) w.push('選択肢の並びを変えた'); if (c.scoring) w.push('配点を変えた'); L.push(`- 列 ${c.column}「${cut(rows[0][c.column - 1], 40)}」：${w.join('、')}${c.reason ? `（理由：${c.reason}）` : ''}`); });
   if (mask.length) L.push(`- 個人情報の可能性があるため、空欄にして保存した：${mask.map(m => `列 ${m}「${cut(rows[0][m - 1], 30)}」`).join('、')}`); if (keep.length) L.push(`- 個人情報の可能性があるが、そのまま残した：${keep.map(col).join('、')}`);
@@ -189,6 +225,7 @@ async function run(planFile, out) {
   // ---- 画面への要約
   const failN = res.filter(r => !r.ok);
   for (const [i, t] of items.entries()) { const r = by(t.id); console.log(`\n[${i + 1}] ${r.name}（${t.a.type}、${t.a.kind}）${r.ok ? '' : '  ★計算できず: ' + r.message}`); if (r.ok) { console.log('  ' + (r.headline || []).map(h => `${h.label}${/^[<>]/.test(h.value) ? ' ' : '='}${h.value}`).join('  ') + (r.pAdjusted != null ? `  補正後の p ${pfmt(r.pAdjusted).replace(/^(?!<)/, '= ')}` : '')); console.log('  文: ' + one(r.report)); (r.notes || []).forEach(n => console.log('  注意: ' + one(n))); } }
+  if (items.some(t => t.figWarn.length)) { console.log('\n★ 図の指定どおりにならなかった所（止めずに作った。直せるものは plan を直して実行し直し、残ったものは返事で人に伝える）'); items.forEach((t, i) => t.figWarn.forEach(w => console.log(`  [${i + 1}] ${w}`))); }
   const long = columns.filter(c => c.label.length > 25 && items.some(t => JSON.stringify(t.a.slots).match(new RegExp(`(^|\\D)${c.col}(\\D|$)`))));
   if (long.length) console.log('\n★ 表示名が長く、表の題や図の文字がはみ出すおそれのある列: ' + long.map(c => c.col).join(', ') + ' → columns で短い label を付けて実行し直す');
   console.log(`\n照合（.prj を開き直して再計算）: ${okAll ? '一致' : '★不一致 ' + bad.map(r => r.name).join('、')}`);

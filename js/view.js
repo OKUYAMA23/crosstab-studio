@@ -639,8 +639,11 @@
     return { title: _t('使用したソフトウェア'), text: _t('集計・検定・図の作成には CrossTab Studio（バージョン {0}）を用い、計算には R{1}を用いた。この結果を論文・レポート・発表などで使うときは、CrossTab Studio を引用していただけると幸いです。引用の例（APA 第 7 版）：', window.CTS_APP_VERSION || '', S.r ? _t('（バージョン {0}）', S.r) : ''),
              refs: [c[0].ref(false), c[4].ref(false)] };
   }
+  // 報告書の初めに入れる「調べたいこと」と、終わりに入れる「注意」（書いた人だけに出る）。図の軸の範囲の外にある点の数は、図の題に添える
+  function repLines(k) { return String(S.P[k] || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
+  function figOutNote(r) { return r && r.outside ? _t('（軸の範囲の外にある {0} 個の点は示していない）', r.outside) : ''; }
   function reportPlain() {
-    var items = repItems(), L = [S.P.title, repMeta(), ''];
+    var items = repItems(), L = [S.P.title, repMeta(), '']; if (repLines('purpose').length) L.push('■ ' + _t('調べたいこと'), repLines('purpose').join('\n'), '');
     if (!items.length) return L.concat([_t('（☑ を付けた解析がありません）')]).join('\r\n');
     if (items.some(function (x) { return x.ok; })) L.push('■ ' + tableTsv(summaryTable()), '');
     items.forEach(function (x) {
@@ -649,6 +652,7 @@
       if (x.res.method) L.push(_t('【方法】') + x.res.method, _t('【結果】') + x.text, ''); else L.push(x.text, '');
       if (S.P.report.tables) tablesOf(x.tab, x.res).forEach(function (t) { L.push(tableTsv(t), ''); });
     });
+    if (repLines('remarks').length) L.push('■ ' + _t('注意'), repLines('remarks').join('\n'), '');
     var cr = citeReport(); L.push('■ ' + cr.title, cr.text); cr.refs.forEach(function (r) { L.push(r); });
     return L.join('\n').replace(/\r?\n/g, '\r\n');
   }
@@ -962,6 +966,8 @@
     h += sec(_t('書き出す'), hint(_t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを、次の画面で選びます。')),
       '<button class="md-btn md-btn-primary" data-act="exportDlg"' + (S.data ? '' : ' disabled') + _t('>書き出す…</button>'));
     h += sec(_t('報告書に入れる内容'), fCheck(_t('各解析の表を入れる'), 'rep.tables'), fCheck(_t('ホルム法で補正した p を一覧に入れる'), 'rep.holm'), hint(_t('補正後の p は、検定を何度も行うと偶然に有意となる結果が増える問題に対応するための値です。')));
+    h += sec(_t('調べたいことと注意'), '<label class="md-field"><span>' + _t('調べたいこと・仮説') + '</span><textarea class="md-in" data-auto data-set="proj.purpose" rows="2">' + esc(S.P.purpose || '') + '</textarea></label><label class="md-field"><span>' + _t('注意') + '</span><textarea class="md-in" data-auto data-set="proj.remarks" rows="2">' + esc(S.P.remarks || '') + '</textarea></label>',
+      hint(_t('書くと、報告書の初めと終わりに入ります。1 行に 1 つずつ書いてください。空欄なら何も入りません。')));
     if (tab && res && res.ok && res.p !== null && res.p !== undefined && S.P.report.holm) {
       var gl = []; S.P.tabs.forEach(function (t) { var g = holmGroup(t); if (g && gl.indexOf(g) < 0) gl.push(g); });
       h += sec(_t('ホルム法で補正する範囲（族）'), target(tab), _t('<label class="md-field"><span>補正の族の名前</span><input type="text" list="md_holmgroups" placeholder="報告書全体" data-holmgroup="') + tab.id + '" value="' + esc(holmGroup(tab)) + '"></label><datalist id="md_holmgroups">' + gl.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>',
@@ -1038,5 +1044,5 @@
     renderPane();
   }
   Object.assign(A, { patCss: patCss, kindTip: kindTip, settingsHtml: paneSettings, render: render, stopKeep: stopKeep, renderTitle: renderTitle, renderStatus: renderStatus, renderCenter: renderCenter, renderPane: renderPane, applyZoom: applyZoom, tablesOf: tablesOf, tableTsv: tableTsv, tableHtml: tableHtml, tablesSvg: tablesSvg, figsOf: figsOf,
-    reportPlain: reportPlain, exportList: exportList, exportBody: exportBody, ensureHolmAsync: ensureHolmAsync, holmGroup: holmGroup, holmItems: holmItems, repItems: repItems, get: get, autoGrow: autoGrow, RTABS: RTABS, paletteGallery: paletteGallery, repItems: repItems, T_DESIGNS: T_DESIGNS, tableSvgDoc: tableSvgDoc, summaryTable: summaryTable, repMeta: repMeta, citeList: citeList, citeReport: citeReport });
+    reportPlain: reportPlain, repLines: repLines, figOutNote: figOutNote, exportList: exportList, exportBody: exportBody, ensureHolmAsync: ensureHolmAsync, holmGroup: holmGroup, holmItems: holmItems, repItems: repItems, get: get, autoGrow: autoGrow, RTABS: RTABS, paletteGallery: paletteGallery, repItems: repItems, T_DESIGNS: T_DESIGNS, tableSvgDoc: tableSvgDoc, summaryTable: summaryTable, repMeta: repMeta, citeList: citeList, citeReport: citeReport });
 })();

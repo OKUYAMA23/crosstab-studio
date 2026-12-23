@@ -63,6 +63,7 @@
     body += para(S.P.title || _t('報告書'), { style: 'Title', after: 2 });
     body += para(A.repMeta(), { sz: 9, color: '#404040', border: 8, after: 10 });
     if (!items.length) body += para(_t('☑ を付けた解析がありません。'));
+    if (A.repLines('purpose').length) { body += para(_t('調べたいこと'), { style: 'Heading1' }); A.repLines('purpose').forEach(function (s) { body += para(s); }); }
     if (items.some(function (y) { return y.ok; })) {
       var sum = A.summaryTable(); sum = Object.assign({}, sum, { rows: sum.rows.map(function (r) { return r.filter(function (c, j) { return j !== 1; }); }), textCols: [true] });
       body += tableBlock(sum);
@@ -81,10 +82,11 @@
           var r = Chart.render(m, it.tab.figs[k], lang), sz = svgSize(r.svg), png = await Chart.toPng(r.svg, 3);
           figNo++; var rid = 'rIdImg' + figNo; media.push({ rid: rid, name: 'image' + figNo + '.png', data: new Uint8Array(await png.arrayBuffer()) });
           body += para('', { raw: picXml(rid, figNo, sz[0], sz[1]), align: 'center', keep: true, before: 6, after: 2 });
-          body += para(_t('図 {0}　', figNo) + it.tab.name + (it.tab.figs.length > 1 ? _t('（{0}）', k + 1) : ''), { style: 'Caption', after: 10 });
+          body += para(_t('図 {0}　', figNo) + it.tab.name + (it.tab.figs.length > 1 ? _t('（{0}）', k + 1) : '') + A.figOutNote(r), { style: 'Caption', after: 10 });
         }
       }
     }
+    if (A.repLines('remarks').length) { body += para(_t('注意'), { style: 'Heading1' }); A.repLines('remarks').forEach(function (s) { body += para('・' + s); }); }
     var cr = A.citeReport();
     body += para(cr.title, { style: 'Heading1' }) + para(cr.text, { sz: 9.5 });
     cr.refs.forEach(function (rf) { body += para(rf, { sz: 9.5, indent: 14, align: 'left' }); });

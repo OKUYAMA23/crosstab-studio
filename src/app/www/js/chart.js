@@ -296,7 +296,7 @@
     function T(x, y, s, a) {
       a = a || {};
       o.push('<text x="' + r1(x) + '" y="' + r1(y) + '" font-family="' + F + '" font-size="' + (a.size || st.fsTick) + '"' + (a.bold ? ' font-weight="bold"' : '') +
-        ' text-anchor="' + (a.anchor || 'start') + '" fill="' + (a.fill || '#000000') + '"' + (a.halo ? ' stroke="#FFFFFF" stroke-width="3" paint-order="stroke" stroke-linejoin="round"' : '') +
+        ' text-anchor="' + (a.anchor || 'start') + '" fill="' + (a.fill || '#000000') + '"' + (a.halo ? ' stroke="#FFFFFF" stroke-width="' + (a.halo === true ? 3 : a.halo) + '" paint-order="stroke" stroke-linejoin="round"' : '') +
         (a.rot ? ' transform="rotate(' + a.rot + ' ' + r1(x) + ' ' + r1(y) + ')"' : '') + (a.el ? ' data-el="' + a.el + '"' : '') + (a.full ? ' data-full="' + esc(a.full) + '"' : '') + (a.tip ? ' data-tip="' + esc(a.tip) + '"' : '') + (a.at || '') + '>' + esc(s) + '</text>');
     }
     var lhA = st.fsAxis * 1.25;
@@ -409,6 +409,10 @@
         var lc = solidOf(q.fill); line(x, y + sw / 2, x + swW, y + sw / 2, Math.min(4, +q.lw || 1.5), lc, DASH[q.dash]);
         mark(q.mk, x + swW / 2, y + sw / 2, sw * 0.28, ' fill="' + lc + '"' + ex); o.push('<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(swW) + '" height="' + r1(sw) + '" fill="#FFFFFF" fill-opacity="0"' + ex + '/>'); return;
       }
+      if (window.Chart.MARKK[kx] && (kx === 'dotcmp' || kx === 'qq' || q.mk)) {      // 点で描く図は、凡例も同じ形の点にする（丸と四角で系列を分けたときに見分けられるように）
+        mark(q.mk || (kx === 'map' && i ? 'tri' : 'circle'), x + swW / 2, y + sw / 2, sw * 0.42, ' fill="' + fillOf(solidOf(q.fill)) + '"' + edge(q, Math.min(1, st.lwBar)) + ex);
+        o.push('<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(swW) + '" height="' + r1(sw) + '" fill="#FFFFFF" fill-opacity="0"' + ex + '/>'); return;
+      }
       if (st.legShape === 'circle') o.push('<circle cx="' + r1(x + sw / 2) + '" cy="' + r1(y + sw / 2) + '" r="' + r1(sw / 2) + '" fill="' + fillOf(c) + '"' + edge(q, st.lwBar) + ex + '/>');
       else if (st.legShape === 'wide') rect(x, y + sw * 0.2, swW, sw * 0.6, c, null, ex, q);
       else rect(x, y, sw, sw, c, null, ex, q);
@@ -464,11 +468,11 @@
         var th = maxOf(tl.map(function (l) { return l.length; })) * lhT + (n > 1 ? 4 : 0), r = Math.min(cw - 10, ch - th - 10) / 2;
         if (!best || r > best.r) best = { c: c, rows: rows, cw: cw, ch: ch, tl: tl, th: th, r: r };
       }
-      var R = Math.max(8, best.r), sw = st.lwBar > 0 ? st.lwBar : 1, sc = st.lwBar > 0 ? '#000000' : '#FFFFFF';
+      var R = Math.max(8, best.r), sw = st.lwBar > 0 ? st.lwBar : 1, sc = st.lwBar > 0 ? '#000000' : '#FFFFFF', outB = [];
       m.pies.forEach(function (p, k) {
         var col = k % best.c, row = Math.floor(k / best.c), cx = x0 + best.cw * (col + 0.5), cyTop = y0 + best.ch * row, cy = cyTop + best.th + (best.ch - best.th) / 2;
         best.tl[k].forEach(function (l, j) { T(cx, cyTop + st.fsTick + j * lhT, l, { anchor: 'middle', bold: j < best.tl[k].length - (st.showN && n > 1 ? 1 : 0), at: n > 1 ? ' data-cl="' + esc(p.title) + '"' : '' }); });
-        var tot = sum(p.v), a = -Math.PI / 2;
+        var tot = sum(p.v), a = -Math.PI / 2, outL = [];
         if (!tot) { o.push('<circle cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(R) + '" fill="none" stroke="#999999"/>'); return; }
         p.v.forEach(function (v, j) {
           if (!v) return;
@@ -483,10 +487,19 @@
             var lwP = maxOf(parts.map(function (t) { return tw(t, st.fsLabel, st); })), lhP = st.fsLabel * 1.15, hP = parts.length * lhP;
             if (R >= 24 && ang * lr >= lwP + 6 && ang * lr >= hP + 2 && lr + hP / 2 < R + 2 && (!hole || R - hole > (Math.abs(Math.cos(mid)) > 0.7 ? lwP : hP) + 2)) {
               var ly = cy + lr * Math.sin(mid) - (parts.length - 1) * lhP / 2 + st.fsLabel * 0.35;
-              parts.forEach(function (t, z) { T(cx + lr * Math.cos(mid), ly + z * lhP, t, { size: st.fsLabel, anchor: 'middle', fill: pf === 'pat:solid' ? '#FFFFFF' : inkOn(pf), halo: isPat, tip: tip, at: q.at }); });
-            } else omitted++;
+              parts.forEach(function (t, z) { T(cx + lr * Math.cos(mid), ly + z * lhP, t, { size: st.fsLabel, anchor: 'middle', fill: pf === 'pat:solid' ? '#FFFFFF' : inkOn(pf), halo: isPat ? 6 : false, tip: tip, at: q.at }); });
+            } else outL.push({ mid: mid, t: parts.join(' '), tip: tip, at: q.at });
           }
           a = b;
+        });
+        outL.forEach(function (z) {
+          var c0 = Math.cos(z.mid), s0 = Math.sin(z.mid), sd = c0 >= 0 ? 1 : -1, w = tw(z.t, st.fsLabel, st), h = st.fsLabel, top0 = cyTop + best.th + h * 0.6, bot0 = cyTop + best.ch - h * 0.6, ok = false;
+          for (var k9 = 0; k9 < 7 && !ok; k9++) {                                  // ほかの引き出しと重なるときは、上下にずらして空きを探す
+            var y9 = Math.max(top0, Math.min(bot0, cy + (R + 10) * s0 + (k9 % 2 ? -1 : 1) * Math.ceil(k9 / 2) * h * 1.15)), dy9 = Math.max(0, Math.abs(y9 - cy) - h * 0.6), x9 = cx + sd * (Math.sqrt(Math.max(0, (R + 7) * (R + 7) - dy9 * dy9)) + 5), b9 = sd > 0 ? [x9, y9 - h * 0.6, x9 + w, y9 + h * 0.6] : [x9 - w, y9 - h * 0.6, x9, y9 + h * 0.6];
+            if (b9[0] < cx - best.cw / 2 - (col ? 0 : x0 - 2) || b9[2] > cx + best.cw / 2 + (lg && !lg.flow && st.legend === 'right' ? 4 : 8) || Math.abs(y9 - (cy + (R + 10) * s0)) > h * (n > 1 ? 1.3 : 3.6) || [0.35, 0.65, 1].some(function (t9) { var lx = c0 * R + (x9 - sd * 2 - cx - c0 * R) * t9, ly9 = s0 * R + (y9 - cy - s0 * R) * t9; return lx * lx + ly9 * ly9 < (R - 0.5) * (R - 0.5); }) || outB.some(function (q9) { return b9[0] < q9[2] && b9[2] > q9[0] && b9[1] < q9[3] && b9[3] > q9[1]; })) continue;
+            ok = true; outB.push(b9); line(cx + (R - 2) * c0, cy + (R - 2) * s0, x9 - sd * 2, y9, 0.75, '#595959'); T(x9 + sd * 2, y9 + h * 0.35, z.t, { size: h, anchor: sd > 0 ? 'start' : 'end', tip: z.tip, at: z.at });
+          }
+          if (!ok) omitted++;
         });
         if (kx === 'donut') { if (sum(p.v.map(function (v) { return v ? 1 : 0; })) === 1) o.push('<circle cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(R * 0.56) + '" fill="#FFFFFF" stroke="' + sc + '" stroke-width="' + sw + '"/>'); if (st.showN && (n === 1 || R > 30)) T(cx, cy + st.fsTick * 0.35, n === 1 ? L.n + p.n : String(p.n), { anchor: 'middle' }); }
       });
@@ -633,7 +646,7 @@
       function inR(v) { return !valRange || (v >= valRange.min - 1e-9 && v <= valRange.max + 1e-9); }
       var outs = (b.out || []).filter(function (v) { if (inR(v)) return true; outside++; return false; });
       if (kx === 'boxpt') outs = [];
-      function pts() { if (kx !== 'boxpt') return; (b.raw || []).forEach(function (v, i) { if (!inR(v)) return; var t = mid + window.Chart.jitter(i + 1) * thick * 0.36; o.push('<circle cx="' + r1(horiz ? pos(v) : t) + '" cy="' + r1(horiz ? t : pos(v)) + '" r="' + (b.raw.length > 400 ? 1.4 : 2) + '" fill="#262626" fill-opacity="0.45"/>'); }); }
+      function pts() { if (kx !== 'boxpt') return; (b.raw || []).forEach(function (v, i) { if (!inR(v)) return; var t = mid + window.Chart.jitter(i + 1) * thick * 0.36; o.push('<circle cx="' + r1(horiz ? pos(v) : t) + '" cy="' + r1(horiz ? t : pos(v)) + '" r="' + (b.raw.length > 400 ? 1.6 : 2.2) + '" fill="#262626" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="0.5"/>'); }); }
       if (horiz) {
         line(p[0], mid, p[1], mid, w); line(p[3], mid, p[4], mid, w); if (inR(s[0])) line(p[0], c1, p[0], c2, w); if (inR(s[4])) line(p[4], c1, p[4], c2, w);
         rect(p[1], b0, p[3] - p[1], thick, col, tip, q.at, q); line(p[2], b0, p[2], b0 + thick, Math.max(1.5, w * 2)); pts(); outs.forEach(function (v) { dot(pos(v), mid); });

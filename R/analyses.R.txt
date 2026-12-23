@@ -642,6 +642,11 @@ as_note <- function(df, s) {
   if (identical(from, "multi") && identical(s$type, "nominal")) {
     d <- if (is.null(s[["asDelim"]])) ";" else s[["asDelim"]]
     n2 <- sum(has & lengths(split_multi(ifelse(has, as.character(x), ""), d)) >= 2)
+    # 組み合わせの選択肢を「使う選択肢」から外しているときは、その人は分析に入らない。外した人数をそのまま書く
+    f <- tryCatch(slot_factor(df, s), error = function(e) NULL)
+    n0 <- if (is.null(f) || length(f) != length(x)) 0L else sum(has & lengths(split_multi(ifelse(has, as.character(x), ""), d)) >= 2 & is.na(f))
+    if (n2 > 0 && n0 == n2) return(trf("この解析では%s（複数回答）を単一回答として扱い、2 つ以上の選択肢を選んだ %d 人は分析から除いた。", q(s$label), n2))
+    if (n0 > 0) return(trf("この解析では%s（複数回答）を単一回答として扱った。2 つ以上の選択肢を選んだ %d 人のうち、%d 人は選んだ組み合わせを 1 つの選択肢とし、%d 人は分析から除いた。", q(s$label), n2, n2 - n0, n0))
     return(trf("この解析では%s（複数回答）を単一回答として扱った。2 つ以上の選択肢を選んだ %d 人は、選んだ組み合わせを 1 つの選択肢とした。", q(s$label), n2))
   }
   if (identical(from, "numeric") && identical(s$type, "ordinal"))

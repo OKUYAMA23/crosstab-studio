@@ -357,6 +357,7 @@
     B.text(A.repMeta(), { size: 9, color: '#404040', lh: 15 });
     B.gap(4); B.rule(0.8, '#000000'); B.gap(8);
     if (!items.length) { B.text(_t('☑ を付けた解析がありません。'), { size: 10.5 }); }
+    if (A.repLines('purpose').length) { B.text(_t('調べたいこと'), { size: 12.5, bold: true, lh: 20, keep: 2 }); A.repLines('purpose').forEach(function (s) { B.text(s, { size: 10.5, lh: 18.5 }); }); B.gap(10); }
     var tsBase = Object.assign({}, (S.P.tabs[0] && S.P.tabs[0].tstyle) || {}, serifOver);
     if (items.some(function (x) { return x.ok; })) {
       var sum = A.summaryTable();            // 解析の名前は各節の見出しにあるので、一覧では番号だけにして読める大きさを保つ
@@ -389,13 +390,14 @@
           figNo++;
           await B.svg(r.svg, { below: 22, raster: true });
           B.gap(4);
-          B.text(_t('図 {0}　', figNo) + x.tab.name + (x.tab.figs.length > 1 ? _t('（{0}）', k + 1) : ''), { size: 9, align: 'center', lh: 15 });
+          B.text(_t('図 {0}　', figNo) + x.tab.name + (x.tab.figs.length > 1 ? _t('（{0}）', k + 1) : '') + A.figOutNote(r), { size: 9, align: 'center', lh: 15 });
           B.gap(10);
         }
       }
       B.gap(10);
     }
     // 使用したソフトウェアと引用の例
+    if (A.repLines('remarks').length) { B.text(_t('注意'), { size: 12.5, bold: true, lh: 20, keep: 2 }); A.repLines('remarks').forEach(function (s) { B.text('・' + s, { size: 10.5, lh: 18.5 }); }); B.gap(12); }
     var cr = A.citeReport();
     B.need(90); B.rule(0.5, '#000000'); B.gap(6);
     B.text(cr.title, { size: 11, bold: true, lh: 18, keep: 2 }); B.text(cr.text, { size: 9.5, lh: 16 });

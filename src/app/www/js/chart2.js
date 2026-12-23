@@ -129,7 +129,8 @@
       var y = f.y0 + f.yb * (i + 0.5), r = P[i], lo = Math.min.apply(null, r), h2 = Math.max.apply(null, r);
       E.line(f.x0, y, f.x1, y, E.st.lwGrid, '#E0E0E0'); E.line(f.px(lo), y, f.px(h2), y, Math.max(2, E.st.lwAxis * 2), '#A6A6A6');
       r.forEach(function (v, j) { var q = E.PS(m.series[j], c, E.colors[j]); E.mark(q.mk, f.px(v), y, q.ms ? q.ms / 2 : 5, dotAttr(E, q) + ' data-tip="' + E.esc(E.tip(c, E.dispS[j], m.count[i][j], v)) + '"'); });
-      if (E.st.labels && r.length === 2 && h2 > lo) { var a = lo.toFixed(dec) + '%', b = h2.toFixed(dec) + '%'; if (f.px(lo) - f.x0 > E.twL(a) + 12) E.T(f.px(lo) - 9, y + E.st.fsLabel * 0.35, a, { size: E.st.fsLabel, anchor: 'end', halo: true }); else E.omit(); if (f.px(h2) + 9 + E.twL(b) < E.W - 2) E.T(f.px(h2) + 9, y + E.st.fsLabel * 0.35, b, { size: E.st.fsLabel, halo: true }); else E.omit(); }
+      if (E.st.labels && r.length === 2 && h2 === lo) E.T(f.px(lo) + 10, y + E.st.fsLabel * 0.35, lo.toFixed(dec) + '%', { size: E.st.fsLabel, halo: true });
+      if (E.st.labels && r.length === 2 && h2 > lo) { var a = lo.toFixed(dec) + '%', b = h2.toFixed(dec) + '%'; var rs = m.series.map(function (s, j) { var q = E.PS(s, c, E.colors[j]); return q.ms ? q.ms / 2 : 5; }), ro = rs[r[0] === lo ? 0 : 1] + 4, rh = rs[r[0] === lo ? 1 : 0] + 4; if (f.px(lo) - f.x0 > E.twL(a) + ro + 3) E.T(f.px(lo) - ro, y + E.st.fsLabel * 0.35, a, { size: E.st.fsLabel, anchor: 'end', halo: true }); else if (f.yb > E.st.fsLabel * 2 + ro * 2) E.T(Math.max(f.x0 + 3, f.px(lo) - E.twL(a) / 2), y - ro - 1, a, { size: E.st.fsLabel, halo: true }); else E.omit(); if (f.px(h2) + rh + E.twL(b) < E.W - 2) E.T(f.px(h2) + rh, y + E.st.fsLabel * 0.35, b, { size: E.st.fsLabel, halo: true }); else E.omit(); }
     });
     f.end();
   } };
@@ -210,7 +211,7 @@
     function names(a, t) { return a.map(function (s, i) { return [s, t[i] + ' (' + (t[i] / n * 100).toFixed(E.dec) + '%)']; }); }
     var nl = names(m.cats, L), nr = names(m.series, R), mw = E.W * 0.27, wl = Math.min(mw, E.maxOf(nl.map(wide(L)))), wr = Math.min(mw, E.maxOf(nr.map(wide(R))));
     function wide(t) { return function (a, i) { return Math.max(E.tw(a[0] + ' ' + t[i]), E.tw(a[1])) + 2; }; }
-    function T1(el, a) { return ttl(E, { el: el, auto: a }); } var tw2 = E.W * 0.42, tL = E.aLines(T1('cTitle', m.catTitle), tw2), tR = E.aLines(T1('vTitle', m.seriesTitle), tw2), la = E.st.fsAxis * 1.25, y0 = E.top + Math.max(tL.length, tR.length) * la + 6, y1 = E.H - E.bottom, x0 = E.left + wl + 8, x1 = E.W - 14 - wr - 8, nb = 14;
+    function T1(el, a) { return ttl(E, { el: el, auto: a }); } var tw2 = E.W * 0.42, tL = E.aLines(T1('cTitle', m.catTitle), tw2), tR = E.aLines(T1('vTitle', m.seriesTitle), tw2), la = E.st.fsAxis * 1.25, y0 = E.top + Math.max(tL.length, tR.length) * la + fs + 8, y1 = E.H - E.bottom - 4, x0 = E.left + wl + 8, x1 = E.W - 14 - wr - 8, nb = 14;
     tL.forEach(function (l, k) { E.T(E.left, E.top + E.st.fsAxis + k * la, l, { size: E.st.fsAxis, bold: true, el: 'cTitle', full: T1('cTitle', m.catTitle) }); }); tR.forEach(function (l, k) { E.T(E.W - 14, E.top + E.st.fsAxis + k * la, l, { size: E.st.fsAxis, bold: true, anchor: 'end', el: 'vTitle', full: T1('vTitle', m.seriesTitle) }); });
     E.setPlot({ x0: x0, y0: y0, x1: x1, y1: y1 });
     var live = Math.max(L.filter(Boolean).length, R.filter(Boolean).length), u = (y1 - y0 - gap * (live - 1)) / n;
@@ -225,6 +226,7 @@
       E.rect(x, ys[i], nb, h, q.fill, a.join(' '), q.at, q); lab.push({ y: ys[i] + h / 2, h: ls.length * lh, l: ls }); });
       var k; for (k = 1; k < lab.length; k++) lab[k].y = Math.max(lab[k].y, lab[k - 1].y + (lab[k].h + lab[k - 1].h) / 2);   // 名前どうしが重ならないようにずらす
       for (k = lab.length - 1; k >= 0; k--) lab[k].y = Math.min(lab[k].y, k === lab.length - 1 ? y1 - lab[k].h / 2 + 4 : lab[k + 1].y - (lab[k].h + lab[k + 1].h) / 2);
+      if (lab.length && lab[0].y < y0) for (lab[0].y = y0, k = 1; k < lab.length; k++) lab[k].y = Math.max(lab[k].y, lab[k - 1].y + (lab[k].h + lab[k - 1].h) / 2);
       lab.forEach(function (b) { E.TL(right ? x + nb + 6 : x - 6, b.y - (b.l.length - 1) * lh / 2 + fs * 0.35, b.l, { anchor: right ? 'start' : 'end' }); }); }
     node(nl, L, yl, x0, false); node(nr, R, yr, x1 - nb, true);
   } };
