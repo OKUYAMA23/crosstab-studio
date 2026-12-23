@@ -55,7 +55,8 @@
 
   // ---------------- 小さな画面
   function closePop() { document.querySelectorAll('.md-menu, .md-colorpop, .md-palpop').forEach(function (e) { e.remove(); }); }
-  function place(d, x, y) { var r = d.getBoundingClientRect(); d.style.left = Math.max(4, Math.min(x, window.innerWidth - r.width - 6)) + 'px'; d.style.top = Math.max(4, Math.min(y, window.innerHeight - r.height - 6)) + 'px'; }
+  function place(d, x, y) { var r = d.getBoundingClientRect(), fb = window.CTS_PHONE && document.querySelector('.md-fmtbar'), bot = fb ? fb.getBoundingClientRect().top : window.innerHeight;   // スマートフォンでは、書式のバーに重ねない
+    d.style.left = Math.max(4, Math.min(x, window.innerWidth - r.width - 6)) + 'px'; d.style.top = Math.max(4, Math.min(y, bot - r.height - 6)) + 'px'; }
   function menu(x, y, items) {
     closePop();
     var d = document.createElement('div'); d.className = 'md-menu';
@@ -63,6 +64,7 @@
     document.body.appendChild(d); place(d, x, y);
     d.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); var it = items[+b.dataset.i]; closePop(); it.run(); });
   }
+  A.ui = { closePop: closePop, place: place, menu: menu, colorPop: function (a, b, c, d, e) { colorPop(a, b, c, d, e); }, editLegName: function (w, el, i) { editLegName(w, el, i); }, legDragged: function () { return legDragged; } };   // figedit.js から使う
   function modal(title, body, foot, wide) {
     closeModal();
     var d = document.createElement('div'); d.className = 'md-modal-back'; d.id = 'md_modal';
@@ -476,6 +478,9 @@
     addFigTo: function (arg) { var tab = A.tabById(arg); if (tab) addFig(tab); },
     delFig: function () { var tab = A.curTab(); if (tab) delFig(tab, Math.min(S.ui.selFig, tab.figs.length - 1)); },
     delFigAt: function (arg) { var p = arg.split(':'), tab = A.tabById(p[0]); if (tab) { S.ui.sel = tab.id; delFig(tab, +p[1]); } },
+    pickPat: function (arg, el) { var r = el.getBoundingClientRect(), m = Chart.model(resOf(A.curTab())); A.figSelect(Chart.colorKeys(m, A.curFig())[+arg]); A.figPatPop(r.left, r.bottom + 6); },
+    figOrder: function (arg, el) { var r = el.getBoundingClientRect(); A.figOrderMenu(r.left, r.bottom + 6); },
+    clearStyles: function () { var f = A.curFig(); A.commit(function () { f.styles = {}; f.cells = {}; }); },
     selFig: function (arg) { S.ui.selFig = +arg; A.render(); },
     figPng: function () { var tab = A.curTab(); if (tab) savePng(tab, Math.min(S.ui.selFig, tab.figs.length - 1)); },
     figPngAt: function (arg) { var p = arg.split(':'); savePng(A.tabById(p[0]), +p[1]); },
@@ -852,7 +857,7 @@
 
   // ---------------- クリック
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('.md-menu, .md-colorpop, .md-palpop, [data-act="fileMenu"], [data-act="pickColor"], [data-act="pickPath"], [data-act="palettePop"], [data-act="anMenu"], [data-el]') || legDragged) closePop();
+    if (!e.target.closest('.md-menu, .md-colorpop, .md-palpop, [data-act="fileMenu"], [data-act="pickColor"], [data-act="pickPath"], [data-act="palettePop"], [data-act="anMenu"], [data-act="pickPat"], [data-act="figOrder"], .md-fmtbar') || legDragged) closePop();
     var an = e.target.closest('.md-an'), fw = e.target.closest('.md-figwrap'), tb = e.target.closest('.md-tables');
     if (an && !e.target.closest('[data-act="toggleAn"], [data-act="delFigAt"], [data-ancheck]')) {
       var rt = fw ? 'figure' : tb ? 'table' : null;
@@ -869,7 +874,6 @@
     el = e.target.closest('[data-ordid]'); if (el) { S.ui.ordSel = { key: el.dataset.ordkey, id: el.dataset.ordid }; A.render(); ordFocus(el.dataset.ordkey); return; }
     el = e.target.closest('[data-varrow]'); if (el && !e.target.closest('input, select')) { S.ui.selVar = +el.dataset.varrow; S.ui.rtab = 'data'; A.render(); return; }
     el = e.target.closest('.md-merged'); if (el) { var inp = el.parentNode.querySelector('[data-cat$=":label"]'), p = inp.dataset.cat.split(':'), tab = A.curTab(), c = tab.slots[p[0]].cats[+p[1]]; A.commit(function () { c.label = c.v; }, { run: tab.id }); return; }
-    el = e.target.closest('.md-figwrap [data-el^="legend:"]'); if (el && !legDragged) pickSeriesColor(+el.getAttribute('data-el').split(':')[1], e.clientX, e.clientY + 8);
     legDragged = false;
   });
   document.addEventListener('focusin', function (e) { var r = e.target.closest && e.target.closest('[data-varrow]'); if (r && S.ui.selVar !== +r.dataset.varrow) { S.ui.selVar = +r.dataset.varrow; A.renderPane(); document.querySelectorAll('tr[data-varrow]').forEach(function (tr) { tr.classList.toggle('sel', +tr.dataset.varrow === S.ui.selVar); }); } });
@@ -1025,6 +1029,11 @@
     var g = e.target.closest && e.target.closest('.md-figwrap [data-legend], .md-figwrap [data-cbar]'); if (!g) return;
     var wrap = g.closest('.md-figwrap'), p = wrap.dataset.fig.split(':'), tab = A.tabById(p[0]), k = +p[1], fig = tab && tab.figs[k]; if (!fig) return;
     e.preventDefault();
+    // 凡例の名前の上から始めたドラッグは、まず並べ替えとして扱い、凡例の外へ出たら凡例の移動に切り替える
+    if (!e.legMove && g.hasAttribute('data-legend') && e.target.closest('[data-sk]') && A.figReorder) {
+      var me = Chart.model(resOf(tab)), dm = me && Chart.dimsOf(me, fig).ser;
+      if (dm && A.figReorder(e, wrap, [].slice.call(g.querySelectorAll('[data-sk]')), 'data-sk', dm, function (ev) { var q = new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window, clientX: x9, clientY: y9, button: 0 }); q.legMove = true; e.target.dispatchEvent(q); document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, view: window, clientX: ev.clientX, clientY: ev.clientY })); })) { var x9 = e.clientX, y9 = e.clientY; return; }
+    }
     var isLeg = g.hasAttribute('data-legend'), svg = wrap.querySelector('svg'), W = +svg.getAttribute('width'), H = +svg.getAttribute('height'), z = zoom(wrap), x0 = e.clientX, y0 = e.clientY;
     var box = (g.getAttribute('data-box') || '0,0,0,0').split(',').map(Number), moved = false, zone = null, dx = 0, dy = 0, ind = document.createElement('div');
     ind.className = 'md-snap';
@@ -1117,6 +1126,7 @@
     var fw = e.target.closest && e.target.closest('.md-figwrap'), hd = e.target.closest && e.target.closest('.md-an-head');
     if (fw) {
       e.preventDefault(); var p = fw.dataset.fig.split(':'); selectTab(p[0], +p[1]); var fig = A.curFig();
+      if (A.figPartMenu && A.figPartMenu(e, fw)) return;
       var li = e.target.closest('[data-el^="legend:"], [data-el^="legname:"]'), ex = e.clientX, ey = e.clientY;
       if (li) { var si = +li.getAttribute('data-el').split(':')[1], nmEl = fw.querySelector('[data-el="legname:' + si + '"]') || li;
         menu(ex, ey, [{ name: _t('この系列の名前を変更'), run: function () { editLegName(fw, nmEl, si); } }, { name: _t('この系列の色を変える'), run: function () { pickSeriesColor(si, ex, ey + 8); } }, '-',

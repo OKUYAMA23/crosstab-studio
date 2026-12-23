@@ -91,6 +91,7 @@
   }
   function patCss(c) {
     if (!/^pat:/.test(c)) return c;
+    if (c.indexOf('|') > 0) { var q = Chart.parsePat(c); return 'url(data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + q.s + '" height="' + q.s + '"><rect width="' + q.s + '" height="' + q.s + '" fill="' + q.g + '"/>' + Chart.patBody(q.k, q.s, q.i) + '</svg>').replace(/[()']/g, escape) + ')'; }
     return { solid: '#000', white: '#fff', gray: '#9E9E9E', diag: 'repeating-linear-gradient(45deg,#000 0 1px,#fff 1px 4px)', back: 'repeating-linear-gradient(-45deg,#000 0 1px,#fff 1px 4px)', cross: 'repeating-linear-gradient(0deg,#000 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,#000 0 1px,#fff 1px 4px)', horiz: 'repeating-linear-gradient(0deg,#000 0 1px,#fff 1px 4px)', dots: 'radial-gradient(#000 1px,#fff 1.5px) 0 0/4px 4px' }[c.slice(4)] || '#fff';
   }
   // p 値。有意水準の ±0.005 の範囲では、丸めで判定を誤解させないよう小数第 4 位まで出す（有意の判定には丸める前の値を使う）
@@ -214,9 +215,9 @@
     if (+ts.rowH > 0) for (i = 0; i < nR; i++) rh[i] = Math.max(rh[i], +ts.rowH);
     var W0 = cw.reduce(function (a, b) { return a + b; }, 0);
     if (+ts.tw > W0) { var add = +ts.tw - W0; cw = cw.map(function (c) { return c + add * c / W0; }); }
-    var W = cw.reduce(function (a, b) { return a + b; }, 0), H = rh.reduce(function (a, b) { return a + b; }, 0), capH = lh + 4, y0 = capH, dash = ts.ls === 'dashed' ? ' stroke-dasharray="5 3"' : ts.ls === 'dotted' ? ' stroke-dasharray="1 3"' : '';
+    var W = cw.reduce(function (a, b) { return a + b; }, 0), H = rh.reduce(function (a, b) { return a + b; }, 0), capL = wrapT(t.caption, Math.max(W, 360), true), capH = lh * capL.length + 4, y0 = capH, dash = ts.ls === 'dashed' ? ' stroke-dasharray="5 3"' : ts.ls === 'dotted' ? ' stroke-dasharray="1 3"' : '';
     function ln(x1, y1, x2, y2, w) { if (w > 0) o.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + ts.lc + '" stroke-width="' + w + '"' + dash + '/>'); }
-    o.push('<text x="0" y="' + (fs * 0.95) + '" font-family="' + ff + '" font-size="' + fs + '" font-weight="bold" fill="' + ts.ink + '">' + X(t.caption) + '</text>');
+    capL.forEach(function (l, k) { o.push('<text x="0" y="' + (fs * 0.95 + k * lh) + '" font-family="' + ff + '" font-size="' + fs + '" font-weight="bold" fill="' + ts.ink + '">' + X(l) + '</text>'); });
     var y = y0, thick = Math.max(1, ts.lw * 1.75);
     for (i = 0; i < nR; i++) {
       var x = 0, head = i === 0, last = i === nR - 1;
@@ -238,7 +239,7 @@
       }
       y += rh[i];
     }
-    var totalW = W, totalH = y0 + H;
+    var totalW = Math.max(W, Math.max.apply(null, capL.map(function (l) { return tw(l, true); }))), totalH = y0 + H;
     if (t.heat && ts.bar !== 'none') {                                            // カラーバー
       var vert = ts.bar === 'right', n = ts.barShape === 'step' ? 5 : 24, bl = vert ? Math.min(140, Math.max(80, H - 20)) : Math.min(220, Math.max(120, W)), bt = 14, bx = vert ? W + 18 : 0, by = vert ? y0 + lh + 4 : y0 + H + lh + 12, mid = t.heat.by === 'resid' ? 0 : (t.heat.lo + t.heat.hi) / 2, f1 = function (v) { return String(Math.round(v * 10) / 10); }, fsb = fs - 1;
       o.push('<text x="' + bx + '" y="' + (by - 6) + '" font-family="' + ff + '" font-size="' + fsb + '" fill="' + ts.ink + '">' + X(t.heat.label) + '</text>');
@@ -377,6 +378,7 @@
     else el.innerHTML = analysisPage();
     if (hs) applySizes(el, hs);
     if (A.fitFigs) A.fitFigs();
+    if (A.figMark) A.figMark();
     el.scrollTop = same ? keep : 0; el.dataset.key = key;
     growLater(el);
     if (an) keepAnchor(el, an);
@@ -874,17 +876,21 @@
   // 色の節：「配色から選ぶ」か「系列ごとに選ぶ」かを選ぶ。初めは配色から選ぶ
   function colorSec(m, st, ser, cols, heat, pie) {
     var keys = Chart.colorKeys(m, st), mode = Chart.colorMode(st), own = keys.length > 0 && mode === 'series', single = !ser.length;
-    var kc = Chart.seriesColors(keys, st), h = '';
+    var kc = Chart.colorsFor(m, st), h = '', canPat = ['line', 'scatter', 'map', 'mean', 'coef'].indexOf(Chart.kindOf(m, st)) < 0;
     if (keys.length) h += _t('<div class="md-sub">色の決め方</div>') + tiles('fig.colorMode', [['palette', _t('配色から選ぶ'), MINI.cmode.palette, _t('配色の一覧から 1 つ選ぶと、系列の順にその色を使います。')], ['series', _t('系列ごとに選ぶ'), MINI.cmode.series, _t('系列ごとに好きな色を選びます。まだ選んでいない系列は、配色の色のままです。')]], mode);
     if (!own) h += paletteGallery('fig.palette', st.palette, heat ? ['濃淡', '2 方向'] : null, st.seed);
     if (keys.length && (own || ser.length > 1)) {
       h += '<div class="md-sub">' + (own ? (single ? _t('図の色') : pie ? _t('回答ごとの色と名前') : _t('系列ごとの色と名前')) : (pie ? _t('回答ごとの名前') : _t('系列ごとの名前'))) + '</div>' + keys.map(function (s, i) {
         var nm = (st.legNames || {})[s] || '', set = own && st.colors && st.colors[s];
         return '<div class="md-bar"><button class="md-swatch md-swatch-pick' + (set ? ' set' : '') + '" style="background:' + patCss(kc[i]) + '" data-act="pickColor" data-arg="' + i + '" data-tip="' + (own ? _t('この系列の色を選びます。') : _t('押すと「系列ごとに選ぶ」に切り替えて、この系列の色を選びます。')) + '"></button>' +
+          (canPat ? '<button class="md-btn md-btn-sm" data-act="pickPat" data-arg="' + i + '" data-tip="' + _t('塗りの模様を選びます。') + '">' + _t('模様') + '</button>' : '') +
           (single ? '<span class="md-hint" style="margin:0">' + (set ? _t('選んだ色') : _t('配色の色')) + '</span>' : '<input type="text" class="md-legname" data-legname="' + i + '" value="' + esc(nm || s) + _t('" data-tip="凡例に出す名前です。空にすると元の名前に戻ります。元の名前：') + esc(s) + '">') + '</div>';
       }).join('');
     }
     if (own && Object.keys(st.colors || {}).length) h += _t('<button class="md-btn md-btn-sm" data-act="clearColors" style="margin-top:4px" data-tip="選んだ色を消して、すべての系列を配色の色に戻します。">すべて配色の色に戻す</button>');
+    if (Object.keys(st.styles || {}).length || Object.keys(st.cells || {}).length) h += '<button class="md-btn md-btn-sm" data-act="clearStyles" style="margin-top:4px;margin-left:4px">' + _t('模様と個別の書式を消す') + '</button>';
+    var dm = Chart.dimsOf(m, st); if (dm.cat || dm.ser) h += '<button class="md-btn md-btn-sm" data-act="figOrder" style="margin-top:4px;margin-left:4px" data-tip="' + _t('図の中の並び順を変えます。凡例や軸の項目、棒をドラッグしても変えられます。得点と計算は変わりません。') + '">' + _t('並べ替え…') + '</button>';
+    if (keys.length) h += hint(_t('図の棒や点をクリックすると、その場で色・模様・枠線・順番を変えられます。もう一度クリックすると 1 本だけ、Shift を押しながらで複数を選べます。'));
     if (Object.keys(st.legNames || {}).length) h += _t('<button class="md-btn md-btn-sm" data-act="clearLegNames" style="margin-top:4px;margin-left:4px">名前を元に戻す</button>');
     return h + hint(own ? _t('色見本を押して色を選びます。図の凡例の色を押しても選べます。') : _t('順序のある回答は濃淡か 2 方向、種類の違う回答は多色が向いています。白黒で印刷するときは「白黒の模様」が使えます。'));
   }
@@ -1030,6 +1036,6 @@
     if (only !== 'pane') renderCenter();
     renderPane();
   }
-  Object.assign(A, { settingsHtml: paneSettings, render: render, stopKeep: stopKeep, renderTitle: renderTitle, renderStatus: renderStatus, renderCenter: renderCenter, renderPane: renderPane, applyZoom: applyZoom, tablesOf: tablesOf, tableTsv: tableTsv, tableHtml: tableHtml, tablesSvg: tablesSvg, figsOf: figsOf,
+  Object.assign(A, { patCss: patCss, settingsHtml: paneSettings, render: render, stopKeep: stopKeep, renderTitle: renderTitle, renderStatus: renderStatus, renderCenter: renderCenter, renderPane: renderPane, applyZoom: applyZoom, tablesOf: tablesOf, tableTsv: tableTsv, tableHtml: tableHtml, tablesSvg: tablesSvg, figsOf: figsOf,
     reportPlain: reportPlain, exportList: exportList, exportBody: exportBody, ensureHolmAsync: ensureHolmAsync, holmGroup: holmGroup, holmItems: holmItems, repItems: repItems, get: get, autoGrow: autoGrow, RTABS: RTABS, paletteGallery: paletteGallery, repItems: repItems, T_DESIGNS: T_DESIGNS, tableSvgDoc: tableSvgDoc, summaryTable: summaryTable, repMeta: repMeta, citeList: citeList, citeReport: citeReport });
 })();

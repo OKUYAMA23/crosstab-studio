@@ -409,3 +409,24 @@ body.md-moving, body.md-moving * { cursor: move !important; user-select: none; }
   .md-exp-list { width: auto; border-right: 0; border-bottom: 1px solid var(--rule-l, #E6EEF6); padding: 0 0 8px; }
   .md-exp-item small { display: none; }
 }
+
+/* ---- 図を直接さわる：選んだ部品の印、書式のバー、模様と線の一覧、並べ替えの線 */
+.md-figwrap [data-sk], .md-figwrap [data-cl], .md-figwrap [data-sl] { cursor: pointer; }
+.md-figwrap svg .md-ps:not(.md-ps-soft) { stroke: #F0A030 !important; stroke-width: 2.5px !important; stroke-opacity: 1 !important; filter: drop-shadow(0 0 1px #1F3B2E) drop-shadow(0 0 1px #1F3B2E); }
+.md-figwrap svg .md-ps.md-ps-soft { filter: drop-shadow(0 0 1.5px #F0A030) drop-shadow(0 0 1.5px #F0A030); }
+.md-fmtbar { position: fixed; z-index: 2500; display: flex; align-items: center; gap: 2px; background: #FFF; border: 1px solid var(--rule); box-shadow: 0 2px 8px rgba(31,64,48,.22); padding: 3px 4px; font-size: 13px; }
+.md-fmtbar button { width: 30px; height: 28px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ink-ui); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.md-fmtbar button:hover, .md-fmtbar button:focus-visible { background: var(--hover); color: var(--ink-ui); outline: none; }
+.md-fb-name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px 0 6px; color: var(--ink-ui); }
+.md-fb-sw { width: 18px; height: 18px; border: 1px solid #000; display: inline-block; }
+.md-fmtbar-phone { left: 6px !important; right: 6px; top: auto !important; bottom: calc(62px + env(safe-area-inset-bottom)); justify-content: space-between; }
+.md-fmtbar-phone button { width: 38px; height: 38px; }
+.md-fmtbar-phone .md-fb-name { max-width: 90px; }
+.md-stiles { display: flex; flex-wrap: wrap; gap: 4px; }
+.md-stile { min-width: 32px; height: 28px; border: 1px solid var(--rule-l); border-radius: 3px; background: #FFF; color: var(--ink-ui); padding: 2px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.md-stile i { width: 26px; height: 20px; display: block; border: 1px solid #7F7F7F; }
+.md-stile b { font-weight: 400; font-size: 12px; padding: 0 5px; }
+.md-stile:hover { background: var(--hover); color: var(--ink-ui); }
+.md-stile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.md-insline { position: fixed; z-index: 2550; background: #F0A030; pointer-events: none; }
+.md-figwrap svg line:not([data-el]):not([data-sk]) { pointer-events: none; }
