@@ -63,3 +63,5 @@ for d, _, fs in os.walk(ROOT + '/agent'):
         if f != 'README.md': files.append((BUN + '/agent/' + os.path.relpath(os.path.join(d, f), ROOT + '/agent'), os.path.join(d, f)))
 files.append((BUN + '/TROUBLESHOOTING.md', ROOT + '/TROUBLESHOOTING.md'))
 z(OUT + '/' + BUN + '.zip', files)
+# AI に添付できる大きさ（30 MB）に、利用者の CSV と研究計画書を足す余裕（1.5 MB）を残す。超えたら止める
+if os.path.getsize(OUT + '/' + BUN + '.zip') > 28.5e6: sys.exit('CrossTabStudio_AI.zip is too large (limit 28.5 MB)')

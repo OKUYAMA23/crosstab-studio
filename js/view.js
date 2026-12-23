@@ -18,6 +18,7 @@
   // ---------------- 部品
   function attrs(o) { return Object.keys(o).map(function (k) { return o[k] === false || o[k] === null || o[k] === undefined ? '' : (o[k] === true ? ' ' + k : ' ' + k + '="' + esc(o[k]) + '"'); }).join(''); }
   function rbGroup(label) { return '<div class="md-rgroup"><div class="md-rgroup-body">' + [].slice.call(arguments, 1).join('') + '</div><div class="md-rgroup-label">' + esc(label) + '</div></div>'; }
+  function kindTip(k) { return KIND_TIPS[k] || (Chart.KIND_TIPS[k] ? _t(Chart.KIND_TIPS[k]) : ''); }
   function rbStack() { return '<div class="md-stack">' + [].slice.call(arguments).join('') + '</div>'; }
   function rbBtn(size, a) {
     return '<button class="md-rbtn md-' + size + (a.on ? ' on' : '') + '"' + attrs({ 'data-act': a.act, 'data-arg': a.arg, 'data-toggle': a.toggle, 'data-radio': a.radio, 'data-val': a.val, 'data-tip': a.tip, disabled: !!a.off }) + '>' +
@@ -206,7 +207,7 @@
   function tableSvg(t, ts) {
     var ff = "'" + ts.fontEn + "', '" + ts.fontJa + "'" + (JA_ALIAS[ts.fontJa] ? ", '" + JA_ALIAS[ts.fontJa] + "'" : '') + ', sans-serif', fs = +ts.fs || 13, lh = fs * 1.35, px = 9, py = 4, o = [], D = ts.design;
     function tw(s, bold) { tctx.font = (bold ? 'bold ' : '') + fs + 'px ' + ff.replace(/'/g, '"'); return tctx.measureText(String(s)).width; }
-    function wrapT(s, maxW, bold) { s = String(s); var out = [], cur = ''; for (var i = 0; i < s.length; i++) { if (cur && tw(cur + s[i], bold) > maxW) { out.push(cur); cur = s[i]; } else cur += s[i]; } out.push(cur); return out; }
+    function wrapT(s, maxW, bold) { s = String(s); var out = [], cur = ''; for (var i = 0; i < s.length; i++) { if (cur && !/[。、，．）」』】〉》！？)\].,!?]/.test(s[i]) && tw(cur + s[i], bold) > maxW) { out.push(cur); cur = s[i]; } else cur += s[i]; } out.push(cur); return out; }
     function X(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     var nR = t.rows.length, nC = t.rows[0].length, cells = t.rows.map(function (r, i) { return r.map(function (c, j) { var head = i === 0, rowHead = j === 0, txt = (t.textCols && t.textCols[j - 1]) || rowHead, bold = head || rowHead || !!(t.bold && t.bold[i] && t.bold[i][j]); return { lines: head || txt ? wrapT(c, 200, bold) : [String(c)], bold: bold, align: head ? 'middle' : txt ? 'start' : 'end' }; }); });
     var cw = [], rh = [], i, j;
@@ -288,7 +289,7 @@
   }
   function renderRibbon() {
     var tab = A.curTab(), res = tab ? S.results[tab.id] : null, ok = !!(res && res.ok), has = !!S.data, noTab = !tab, m = ok ? Chart.model(res) : null, fig = A.curFig(), noFig = !m || !fig;
-    var kindNow = !noFig ? Chart.kindOf(m, fig) : null, isBar = kindNow && ['stack100', 'stack', 'group', 'bar', 'box', 'mean', 'coef'].indexOf(kindNow) >= 0, noVal = noFig || ['stack100', 'stack', 'box', 'mean', 'coef', 'scatter'].indexOf(kindNow) >= 0;
+    var kindNow = !noFig ? Chart.kindOf(m, fig) : null, isBar = kindNow && !!Chart.BARK[kindNow] && kindNow !== 'strip', noVal = noFig || !Chart.VALK[kindNow];
     var idx = tab ? S.P.tabs.indexOf(tab) : -1, canSwap = tab && ((tab.slots.a && tab.slots.b) || (tab.slots.x && tab.slots.y)), xt = !!(res && res.ok && res.xtab), h = {};
     var gFile = rbGroup(_t('ファイル'), rbLarge({ act: 'openCsv', name: _t('CSV を開く'), ic: 'csv', tip: _t('回答の CSV ファイル、または Excel ファイル（.xlsx。1 枚目のシート）を選んで読み込みます（Ctrl+O）。') }),
       rbStack(rbSmall({ act: 'openProject', name: _t('プロジェクトを開く'), ic: 'open', tip: _t('保存したプロジェクトの一覧から開きます。CSV は要りません。') }),
@@ -318,16 +319,16 @@
       rbGroup(_t('並びと開閉'), sOrder, sFold) +
       rbGroup(_t('列'), rbLarge({ act: 'swap', name: _t('行と列を入れ替え'), ic: 'swap', tip: _t('2 つの質問の役割（行と列）を入れ替えます。'), off: !canSwap })) +
       rbGroup(_t('計算'), rbLarge({ act: 'rerun', name: _t('計算し直す'), ic: 'refresh', tip: _t('選んだ解析をもう一度計算します。'), off: noTab }));
-    var km = m ? Chart.kinds(m) : ['stack100', 'group', 'stack', 'heat'], heat = kindNow === 'heat';
+    var km = m ? A.figShelf(m, kindNow) : ['stack100', 'group', 'heat'], heat = kindNow === 'heat';
     h.figure = rbGroup(_t('図'), rbStack(rbSmall({ act: 'addFig', name: _t('図を追加'), ic: 'figadd', tip: _t('この解析に、別の種類の図をもう 1 つ足します。図 1、図 2 … と番号が付きます。'), off: !m }),
         rbSmall({ act: 'delFig', name: _t('図を削除'), ic: 'figdel', tip: _t('選んだ図を削除します（元に戻せます）。'), off: noFig }),
         rbSmall({ act: 'figReset', name: _t('最初の状態'), ic: 'refresh', tip: _t('選んだ図の設定を最初の状態に戻します。'), off: noFig }))) +
-      rbGroup(_t('種類'), km.map(function (k) { return rbBtn('large', { radio: 'fig.kind', val: k, name: _t(Chart.KIND_NAMES[k]), ic: 'k_' + k, tip: KIND_TIPS[k], off: noFig, on: k === kindNow }); }).join('')) +
+      rbGroup(_t('種類'), km.map(function (k) { return rbBtn('large', { radio: 'fig.kind', val: k, name: _t(Chart.KIND_NAMES[k]), ic: 'k_' + k, tip: kindTip(k), off: noFig, on: k === kindNow }); }).join('') + rbLarge({ act: 'figPick', name: _t('すべての図'), ic: 'allfigs', tip: _t('この解析で使えるすべての図を、いまのデータで描いた見本から選びます。'), off: noFig })) +
       rbGroup(_t('向きと値'), rbStack(rbRadio('fig.orient', 'h', _t('横向き'), 'horiz', _t('棒を横向きにします。選択肢の名前が長いときに読みやすくなります。'), !isBar), rbRadio('fig.orient', 'v', _t('縦向き'), 'vert', _t('棒を縦向きにします。'), !isBar)),
         rbStack(rbRadio('fig.value', 'pct', _t('割合'), 'pct', _t('割合（%）で表します。'), noVal), rbRadio('fig.value', 'count', _t('人数'), 'nlabel', _t('人数で表します。'), noVal))) +
       (heat ? rbGroup(_t('カラーバー'), rbStack(rbSelect(_t('基準'), 'fig.heatBy', HEAT_BY.slice(1), _t('セルの色を決める値です。'), noFig), rbSelect(_t('位置'), 'fig.bar', [['right', _t('右')], ['bottom', _t('下')], ['none', _t('なし')]], _t('色と値の対応を示す帯（カラーバー）の位置です。'), noFig), rbSelect(_t('形'), 'fig.barShape', [['smooth', _t('なめらか')], ['step', _t('5 段階')]], _t('カラーバーの形です。'), noFig)))
         : rbGroup(_t('凡例'), rbStack(rbSelect(_t('位置'), 'fig.legend', LEG_POS, _t('凡例（色の説明）の位置です。「なし」で消せます。'), noFig), rbSelect(_t('形'), 'fig.legShape', [['square', _t('四角')], ['circle', _t('丸')], ['wide', _t('横長')]], _t('凡例の色見本の形です。'), noFig), rbToggle('fig.legFrame', _t('枠で囲む'), 'check', _t('凡例を線で囲みます。'), noFig)))) +
-      rbGroup(_t('目盛り'), rbStack(rbSelect(_t('向き'), 'fig.tickDir', [['out', _t('外向き')], ['in', _t('内向き')], ['none', _t('なし')]], _t('軸の目盛りの向きです。'), noFig || heat || kindNow === 'pie'), rbSelect(_t('目盛線'), 'fig.grid', [['solid', _t('実線')], ['dash', _t('破線')], ['dot', _t('点線')], ['none', _t('なし')]], _t('目盛りの位置に引く線の種類です。'), noFig || heat || kindNow === 'pie'), rbSelect(_t('枠'), 'fig.frame', [['L', _t('左と下だけ')], ['box', _t('四方を囲む')]], _t('グラフを描く範囲を四方の線で囲むか、左と下の軸だけにするかを選びます。'), noFig || heat || kindNow === 'pie'))) +
+      rbGroup(_t('目盛り'), rbStack(rbSelect(_t('向き'), 'fig.tickDir', [['out', _t('外向き')], ['in', _t('内向き')], ['none', _t('なし')]], _t('軸の目盛りの向きです。'), noFig || heat || kindNow === 'pie' || kindNow === 'donut' || kindNow === 'corr' || kindNow === 'flow'), rbSelect(_t('目盛線'), 'fig.grid', [['solid', _t('実線')], ['dash', _t('破線')], ['dot', _t('点線')], ['none', _t('なし')]], _t('目盛りの位置に引く線の種類です。'), noFig || heat || kindNow === 'pie' || kindNow === 'donut' || kindNow === 'corr' || kindNow === 'flow'), rbSelect(_t('枠'), 'fig.frame', [['L', _t('左と下だけ')], ['box', _t('四方を囲む')]], _t('グラフを描く範囲を四方の線で囲むか、左と下の軸だけにするかを選びます。'), noFig || heat || kindNow === 'pie' || kindNow === 'donut' || kindNow === 'corr' || kindNow === 'flow'))) +
       rbGroup(_t('文字'), rbStack(rbSelect(_t('和文'), 'fig.fontJa', FONTS_JA, _t('図の中の日本語の書体です。'), noFig), rbSelect(_t('欧文'), 'fig.fontEn', FONTS_EN, _t('図の中の英数字の書体です。'), noFig),
         '<div class="md-rfield">' + rbCombo(_t('大きさ'), 'fig.fsAll', 'dl_fs', _t('図の文字の大きさをまとめて変えます。細かくは作業ウィンドウで変えられます。'), noFig) +
         _t('<button class="md-rbtn md-small" data-act="fsStep" data-arg="1" data-tip="文字を 1 段階大きくします。"{0}>{1}</button><button class="md-rbtn md-small" data-act="fsStep" data-arg="-1" data-tip="文字を 1 段階小さくします。"', noFig ? ' disabled' : '', window.icon('fup', 20)) + (noFig ? ' disabled' : '') + '>' + window.icon('fdown', 20) + '</button></div>')) +
@@ -831,9 +832,9 @@
     var res = S.results[tab.id], m = res && res.ok ? Chart.model(res) : null, st = A.curFig();
     if (!m) return target(tab) + sec(_t('図'), hint(_t('結果が出ると、ここで図を整えられます。先に「解析」で列を選んでください。')), _t('<button class="md-btn" data-act="goTab" data-arg="analysis">解析の設定へ</button>'));
     if (!st) return target(tab) + sec(_t('図'), hint(_t('この解析には図がありません。')), _t('<button class="md-btn md-btn-primary" data-act="addFig">図を追加</button>'));
-    var kind = Chart.kindOf(m, st), km = Chart.kinds(m), ser = Chart.seriesFor(m, st), cols = Chart.seriesColors(ser, st), heat = kind === 'heat', pie = kind === 'pie', k = Math.min(S.ui.selFig, tab.figs.length - 1);
+    var kind = Chart.kindOf(m, st), km = A.figShelf(m, kind), ser = Chart.seriesFor(m, st), cols = Chart.seriesColors(ser, st), heat = kind === 'heat', pie = ['pie', 'donut', 'corr', 'flow', 'radar'].indexOf(kind) >= 0, k = Math.min(S.ui.selFig, tab.figs.length - 1);
     var h = target(tab) + (tab.figs.length > 1 ? '<div class="md-row" style="margin:4px 0">' + tab.figs.map(function (_, i) { return '<button class="md-btn md-btn-sm' + (i === k ? ' md-btn-primary' : '') + '" data-act="selFig" data-arg="' + i + _t('">図 ') + (i + 1) + '</button>'; }).join('') + '</div>' : '');
-    h += sec(_t('図の種類'), tiles('fig.kind', km.map(function (x) { return [x, _t(Chart.KIND_NAMES[x]), window.icon('k_' + x, 30), KIND_TIPS[x]]; }), kind), hint(_t('図は、設定を変えるたびにその場で描き直します。')));
+    h += sec(_t('図の種類'), tiles('fig.kind', km.map(function (x) { return [x, _t(Chart.KIND_NAMES[x]), window.icon('k_' + x, 30), kindTip(x)]; }), kind), '<button class="md-btn" data-act="figPick" style="width:100%;margin-bottom:6px">' + _t('すべての図から選ぶ…') + '</button>', hint(_t('図は、設定を変えるたびにその場で描き直します。')));
     // 選択肢の並び：この解析の表と図の並びを、図を見ながら変える（まとめた選択肢は 1 つとして動かす）
     var ordSlots = Object.keys(tab.slots || {}).filter(function (id) { var sl = tab.slots[id]; return sl && sl.cats && A.figOrderLabels(sl).length > 1; });
     if (ordSlots.length) h += sec(_t('選択肢の並び'), ordSlots.map(function (id) {
@@ -847,7 +848,7 @@
     if (heat) h += sec(_t('カラーバー（色と値の対応）'), fSelect(_t('色を決める値'), 'fig.heatBy', HEAT_BY.slice(1).filter(function (x) { return x[0] !== 'resid' || m.resid; })), _t('<div class="md-sub">位置</div>{0}<div class="md-sub">形</div>', tiles('fig.bar', fromMini('bar', [['right', _t('右')], ['bottom', _t('下')], ['none', _t('なし')]]))) + tiles('fig.barShape', fromMini('barShape', [['smooth', _t('なめらか')], ['step', _t('5 段階')]])));
     else if (pie) { if (ser.length > 1) h += sec(_t('凡例'), hint(_t('図の上の凡例をドラッグしても動かせます。')), _t('<div class="md-sub">位置</div>') + tiles('fig.legend', fromMini('leg', LEG_POS.filter(function (x) { return x[0] !== 'inTR' && x[0] !== 'inTL'; }))), legOpts()); }
     else {
-      var scat = kind === 'scatter', outN = Chart.render(m, st, S.P.settings.figLang).outside;
+      var scat = ['scatter', 'scatband', 'bubble', 'density', 'ecdf', 'qq'].indexOf(kind) >= 0, outN = Chart.render(m, st, S.P.settings.figLang).outside;
       h += sec(_t('目盛り'), (scat ? '<div class="md-sub">' + _t('縦軸') + '</div>' : '') + grid3(fText(_t('最小'), 'fig.min', { type: 'numnull', ph: _t('自動') }), fText(_t('最大'), 'fig.max', { type: 'numnull', ph: _t('自動') }), fText(_t('間隔'), 'fig.step', { type: 'numnull', ph: _t('自動') })) +
         (scat ? '<div class="md-sub">' + _t('横軸') + '</div>' + grid3(fText(_t('最小'), 'fig.xMin', { type: 'numnull', ph: _t('自動') }), fText(_t('最大'), 'fig.xMax', { type: 'numnull', ph: _t('自動') }), fText(_t('間隔'), 'fig.xStep', { type: 'numnull', ph: _t('自動') })) : '') +
         (outN ? hint(_t('軸の範囲の外にある {0} 個の点は描いていません。計算には含めています。', outN)) : ''),
@@ -864,7 +865,7 @@
     h += sec(_t('色'), colorSec(m, st, ser, cols, heat, pie));
     h += sec(_t('大きさ'), grid3(fText(_t('幅'), 'fig.w', { type: 'num' }), fText(_t('高さ'), 'fig.h', { type: 'num' }), fText(_t('棒の太さ (%)'), 'fig.barW', { type: 'num' })), fCheck(_t('文字や棒が重ならない大きさまで自動で広げる'), 'fig.fit'),
       hint(_t('図の右端・下端・右下の角をドラッグすると、その大きさに変わります。保存される画像は、画面に出ている形と大きさのままです。')));
-    if (!heat && kind !== 'box' && kind !== 'scatter' && kind !== 'line') h += sec(_t('値のラベル'), '<div class="md-row">' + fCheck(_t('値のラベルを出す'), 'fig.labels') + '</div>',
+    if (!heat && ['box', 'boxpt', 'violin', 'scatter', 'scatband', 'bubble', 'line', 'xline', 'cum', 'density', 'ecdf', 'qq', 'radar'].indexOf(kind) < 0) h += sec(_t('値のラベル'), '<div class="md-row">' + fCheck(_t('値のラベルを出す'), 'fig.labels') + '</div>',
       grid2(fSelect(_t('書く内容'), 'fig.labelWhat', [['value', _t('軸と同じ値')], ['pct', _t('割合 (%)')], ['n', _t('人数（件数）')], ['both', _t('割合と人数の両方')]]), fText(_t('割合の小数の桁'), 'fig.labelDec', { type: 'num' })),
       hint(pie ? _t('「両方」にすると、割合と人数を 2 行で書きます。扇が小さくて入りきらないところは書きません。') : _t('「両方」にすると「45.0% (9)」のように書きます。人数の軸のときは「9 (45.0%)」です。入りきらないところは自動で省きます。')));
     var omit = st.labels ? Chart.render(m, st, S.P.settings.figLang).omitted : 0;      // 場所が足りずに省いた値のラベル
@@ -876,7 +877,7 @@
   // 色の節：「配色から選ぶ」か「系列ごとに選ぶ」かを選ぶ。初めは配色から選ぶ
   function colorSec(m, st, ser, cols, heat, pie) {
     var keys = Chart.colorKeys(m, st), mode = Chart.colorMode(st), own = keys.length > 0 && mode === 'series', single = !ser.length;
-    var kc = Chart.colorsFor(m, st), h = '', canPat = ['line', 'scatter', 'map', 'mean', 'coef'].indexOf(Chart.kindOf(m, st)) < 0;
+    var kc = Chart.colorsFor(m, st), h = '', canPat = !Chart.LINEK[Chart.kindOf(m, st)] && !Chart.MARKK[Chart.kindOf(m, st)];
     if (keys.length) h += _t('<div class="md-sub">色の決め方</div>') + tiles('fig.colorMode', [['palette', _t('配色から選ぶ'), MINI.cmode.palette, _t('配色の一覧から 1 つ選ぶと、系列の順にその色を使います。')], ['series', _t('系列ごとに選ぶ'), MINI.cmode.series, _t('系列ごとに好きな色を選びます。まだ選んでいない系列は、配色の色のままです。')]], mode);
     if (!own) h += paletteGallery('fig.palette', st.palette, heat ? ['濃淡', '2 方向'] : null, st.seed);
     if (keys.length && (own || ser.length > 1)) {
@@ -1036,6 +1037,6 @@
     if (only !== 'pane') renderCenter();
     renderPane();
   }
-  Object.assign(A, { patCss: patCss, settingsHtml: paneSettings, render: render, stopKeep: stopKeep, renderTitle: renderTitle, renderStatus: renderStatus, renderCenter: renderCenter, renderPane: renderPane, applyZoom: applyZoom, tablesOf: tablesOf, tableTsv: tableTsv, tableHtml: tableHtml, tablesSvg: tablesSvg, figsOf: figsOf,
+  Object.assign(A, { patCss: patCss, kindTip: kindTip, settingsHtml: paneSettings, render: render, stopKeep: stopKeep, renderTitle: renderTitle, renderStatus: renderStatus, renderCenter: renderCenter, renderPane: renderPane, applyZoom: applyZoom, tablesOf: tablesOf, tableTsv: tableTsv, tableHtml: tableHtml, tablesSvg: tablesSvg, figsOf: figsOf,
     reportPlain: reportPlain, exportList: exportList, exportBody: exportBody, ensureHolmAsync: ensureHolmAsync, holmGroup: holmGroup, holmItems: holmItems, repItems: repItems, get: get, autoGrow: autoGrow, RTABS: RTABS, paletteGallery: paletteGallery, repItems: repItems, T_DESIGNS: T_DESIGNS, tableSvgDoc: tableSvgDoc, summaryTable: summaryTable, repMeta: repMeta, citeList: citeList, citeReport: citeReport });
 })();

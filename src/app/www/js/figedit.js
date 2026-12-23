@@ -22,8 +22,8 @@
     var c = ctx(), w = wrapOf();
     if (!c || !w || c.kind === 'heat') { if (bar) { bar.remove(); bar = null; } if (sel && !c) sel = null; return; }
     w.classList.add('md-has-ps');
-    var soft = ['line', 'scatter', 'map', 'mean', 'coef'].indexOf(c.kind) >= 0;   // 線と点は、形と色が隠れないように縁を光らせるだけにする
-    if (c.kind === 'scatter' && c.keys.length < 2) { drawBar(); return; }
+    var soft = !!(Chart.LINEK[c.kind] || Chart.MARKK[c.kind]);   // 線と点は、形と色が隠れないように縁を光らせるだけにする
+    if ((c.kind === 'scatter' || c.kind === 'scatband' || c.kind === 'bubble') && c.keys.length < 2) { drawBar(); return; }
     w.querySelectorAll('[data-sk]').forEach(function (e) { if (e.tagName === 'text' || !has(e.getAttribute('data-sk'), e.getAttribute('data-ck'))) return; e.classList.add('md-ps'); if (soft) e.classList.add('md-ps-soft'); });
     drawBar();
   }
@@ -118,7 +118,7 @@
   function setMark(g, v) { if (g === 'mk') change({ mk: v }); else if (g === 'ms') change({ ms: +v }); else if (g === 'op') change({ op: +v }); else return false; return true; }
   function markPop(x, y) {                                                         // 散布図・布置図・平均の点
     var c = ctx();
-    function body() { var o = current(); return marks(o) + (c.kind === 'scatter' ? '<div class="md-cp-t">' + _t('点の濃さ') + '</div><div class="md-stiles">' + [[0.25, '25%'], [0.55, '55%'], [0.8, '80%'], [1, '100%']].map(function (q) { return tile('op', q[0], (isNum(o.op) ? +o.op : 0.55) === q[0], '<b>' + q[1] + '</b>'); }).join('') + '</div>' : ''); }
+    function body() { var o = current(); return marks(o) + (Chart.ALPHAK[c.kind] ? '<div class="md-cp-t">' + _t('点の濃さ') + '</div><div class="md-stiles">' + [[0.25, '25%'], [0.55, '55%'], [0.8, '80%'], [1, '100%']].map(function (q) { return tile('op', q[0], (isNum(o.op) ? +o.op : 0.55) === q[0], '<b>' + q[1] + '</b>'); }).join('') + '</div>' : ''); }
     pop(x, y, '', '<div class="md-sbody">' + body() + '</div>', function (g, v, d) { setMark(g, v); d.querySelector('.md-sbody').innerHTML = body(); });
   }
   function borderPop(x, y) {
@@ -161,7 +161,7 @@
   function drawBar() {
     var c = ctx(), w = wrapOf(); if (!c || !w) return;
     var o = current(), p = sel.parts[0], n = sel.parts.length, nm = (c.fig.legNames || {})[p.sk] || p.sk, single = Chart.seriesFor(c.m, c.fig).indexOf(p.sk) < 0 || c.keys.length < 2;
-    var title = n > 1 ? _t('{0} 個を選択', n) : p.ck ? (single ? p.ck : p.ck + ' / ' + nm) : single ? _t('すべて') : nm, L = c.kind === 'line', M = c.kind === 'scatter' || c.kind === 'map' || c.kind === 'mean' || c.kind === 'coef';
+    var title = n > 1 ? _t('{0} 個を選択', n) : p.ck ? (single ? p.ck : p.ck + ' / ' + nm) : single ? _t('すべて') : nm, L = !!Chart.LINEK[c.kind], M = !!Chart.MARKK[c.kind];
     var mv = (p.ck !== null && c.dims.cat) || c.dims.ser;
     var h = '<span class="md-fb-name" data-tip="' + esc(title) + '">' + esc(title) + '</span>' +
       '<button data-fb="color" data-tip="' + _t('色を変えます。') + '"><i class="md-fb-sw" style="background:' + A.patCss(L ? Chart.solidOf(o.fill) : o.fill) + '"></i></button>' +
@@ -190,7 +190,7 @@
 
   // ---------------- 右クリックのメニュー
   function partMenu(x, y) {
-    var c = ctx(); if (!c) return; var p = sel.parts[0], L = c.kind === 'line', M = c.kind === 'scatter' || c.kind === 'map' || c.kind === 'mean' || c.kind === 'coef', ser = Chart.seriesFor(c.m, c.fig), i = ser.indexOf(p.sk), w = wrapOf(), it = [];
+    var c = ctx(); if (!c) return; var p = sel.parts[0], L = !!Chart.LINEK[c.kind], M = !!Chart.MARKK[c.kind], ser = Chart.seriesFor(c.m, c.fig), i = ser.indexOf(p.sk), w = wrapOf(), it = [];
     it.push({ name: _t('色を変える'), run: function () { colorAt(x, y); } });
     if (!L && !M) it.push({ name: _t('模様を付ける'), run: function () { patPop(x, y); } });
     if (L) it.push({ name: _t('線と点の形'), run: function () { linePop(x, y); } }); else it.push({ name: _t('枠線を変える'), run: function () { borderPop(x, y); } });
@@ -243,7 +243,7 @@
     var a = e.target.closest('[data-cl]'), b = e.target.closest('[data-sl]'), p = e.target.closest('[data-sk][data-ck]');
     if (a && c.dims.cat) A.figReorder(e, w, [].slice.call(w.querySelectorAll('[data-cl]')), 'data-cl', c.dims.cat);
     else if (b && c.dims.ser) A.figReorder(e, w, [].slice.call(w.querySelectorAll('[data-sl]')), 'data-sl', c.dims.ser);
-    else if (p && c.kind !== 'pie') {                                              // 棒：系列が 2 つ以上あれば系列を、1 つなら分類を動かす
+    else if (p && c.kind !== 'pie' && c.kind !== 'donut') {                                              // 棒：系列が 2 つ以上あれば系列を、1 つなら分類を動かす
       var ck = p.getAttribute('data-ck'), all = [].filter.call(w.querySelectorAll('[data-sk][data-ck]'), function (n) { return n.tagName !== 'text'; });
       if (c.dims.ser) A.figReorder(e, w, all.filter(function (n) { return n.getAttribute('data-ck') === ck; }), 'data-sk', c.dims.ser);
       else if (c.dims.cat) A.figReorder(e, w, all, 'data-ck', c.dims.cat);

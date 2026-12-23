@@ -307,7 +307,7 @@
   function newFig() { return Object.assign(Chart.defaults(), clone(S.P.figDefault || {})); }
   function newTab(type) {
     if (S.P.tabs.length >= MAX_TABS) { toast(_t('解析は {0} 個までです。使わない解析を削除してください。', MAX_TABS), true); return null; }
-    var d = def(type), tab = { id: 't' + (++S.P.seq), type: type, name: d.name, nameAuto: true, slots: {}, filter: null, opts: {}, figs: [newFig()],
+    var d = def(type), tab = { id: 't' + (++S.P.seq), type: type, name: d.name, nameAuto: true, slots: {}, filter: null, opts: {}, figs: [newFig()], figv: 18,
       table: { pct: 'row', expected: false, resid: false, marks: true }, tstyle: Object.assign(tableDefaults(), clone(S.P.tstyleDefault || {})), reportText: null, collapsed: false, checked: true };
     d.slots.forEach(function (s) { tab.slots[s.id] = s.many ? { cols: [], cats: [] } : { col: null, cats: [] }; });
     (d.opts || []).forEach(function (o) { tab.opts[o.id] = o.default; });
@@ -484,6 +484,8 @@
   function projectJson() { return JSON.stringify({ app: 'CrossTabStudio', format: 2, saved: new Date().toISOString(), data: { name: S.data.name, b64: bytesToB64(S.data.bytes) }, project: S.P }); }
   // 以前の形式（解析ごとに図が 1 つ）のプロジェクトも開けるようにする
   function normalizeTab(t) {
+    if (!t.figv && (t.type === 'alpha' || t.type === 'factor')) t.figs = [];         // 0.17 までの版では図のなかった解析。前に作ったプロジェクトの見た目を変えない
+    t.figv = 18;
     t.figs = (t.figs || (t.fig ? [t.fig] : [{}])).map(function (f) { var o = Object.assign(Chart.defaults(), f); delete o.title; delete o.fsTitle; if (o.grid === true) o.grid = 'solid'; if (o.grid === false) o.grid = 'none'; return o; });
     delete t.fig;
     t.table = Object.assign({ pct: 'row', expected: false, resid: false, marks: true }, t.table || {}); t.tstyle = Object.assign(tableDefaults(), t.tstyle || {});

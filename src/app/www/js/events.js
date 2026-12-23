@@ -32,7 +32,7 @@
     else if (sc === 'rep') target = S.P.report; else if (sc === 'proj') target = S.P; else return;
     A.commit(function () {
       if (path === 'fig.fsAll') { val = clamp(val, 6, 60); target.fsTick = val; target.fsAxis = val; target.fsLegend = val; target.fsLabel = Math.max(6, val - 1); }
-      else target[k] = val;
+      else { var k0 = path === 'fig.kind' && Chart.model(resOf(tab)); if (k0) A.figKindChanged(target, Chart.kindOf(k0, target), val); target[k] = val; }
       if (path === 'tab.name') tab.nameAuto = false;
       // 「割合」「人数」のボタンを押したら、値のラベルもそれに合わせる（ラベルを「割合だけ」「人数だけ」に固定していると、円グラフでは見た目が変わらないため）
       if (path === 'fig.value' && (target.labelWhat === 'pct' || target.labelWhat === 'n')) target.labelWhat = 'value';
@@ -64,6 +64,7 @@
     document.body.appendChild(d); place(d, x, y);
     d.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; e.stopPropagation(); var it = items[+b.dataset.i]; closePop(); it.run(); });
   }
+  A.modal = modal; A.closeModal = closeModal; A.addFig = addFig;
   A.ui = { closePop: closePop, place: place, menu: menu, colorPop: function (a, b, c, d, e) { colorPop(a, b, c, d, e); }, editLegName: function (w, el, i) { editLegName(w, el, i); }, legDragged: function () { return legDragged; } };   // figedit.js から使う
   function modal(title, body, foot, wide) {
     closeModal();
@@ -295,9 +296,9 @@
     inp.addEventListener('blur', function () { var v = inp.value.trim(), cancel = inp.dataset.cancel; if (!cancel && v && v !== tab.name) A.commit(function () { tab.name = v; tab.nameAuto = false; }); else A.render(); });
   }
   function moveTab(id, d) { var i = S.P.tabs.findIndex(function (t) { return t.id === id; }), j = i + d; if (i < 0 || j < 0 || j >= S.P.tabs.length) return; A.commit(function () { var t = S.P.tabs.splice(i, 1)[0]; S.P.tabs.splice(j, 0, t); }); scrollToAn(id); }
-  function addFig(tab) {
+  function addFig(tab, kind) {
     var m = Chart.model(resOf(tab)); if (!m) return;
-    var kinds = Chart.kinds(m), used = tab.figs.map(function (f) { return Chart.kindOf(m, f); }), next = kinds.find(function (k) { return used.indexOf(k) < 0; }) || kinds[0];
+    var kinds = Chart.kinds(m), used = tab.figs.map(function (f) { return Chart.kindOf(m, f); }), next = kinds.find(function (k) { return used.indexOf(k) < 0; }) || kinds[0]; next = kind || Chart.recKinds(m).find(function (k) { return used.indexOf(k) < 0; }) || next;
     A.commit(function () { var f = tab.figs.length ? A.clone(tab.figs[tab.figs.length - 1]) : A.newFig(); f.kind = next; f.colors = {}; f.vTitle = null; f.cTitle = null; f.min = f.max = f.step = null; f.w = 560; f.h = 340; f.fit = true; tab.figs.push(f); }, { quiet: true });
     S.ui.sel = tab.id; S.ui.selFig = tab.figs.length - 1; S.ui.rtab = 'figure'; A.render();
   }
@@ -856,6 +857,7 @@
   }
 
   // ---------------- クリック
+  A.act = act;                                                                     // figpick.js から足す
   document.addEventListener('click', function (e) {
     if (!e.target.closest('.md-menu, .md-colorpop, .md-palpop, [data-act="fileMenu"], [data-act="pickColor"], [data-act="pickPath"], [data-act="palettePop"], [data-act="anMenu"], [data-act="pickPat"], [data-act="figOrder"], .md-fmtbar') || legDragged) closePop();
     var an = e.target.closest('.md-an'), fw = e.target.closest('.md-figwrap'), tb = e.target.closest('.md-tables');

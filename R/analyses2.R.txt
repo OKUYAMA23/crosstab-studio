@@ -37,7 +37,7 @@ desc_cols <- function() c("n", tr_("平均"), tr_("標準偏差"), tr_("最小")
 box_of <- function(v) {
   b <- grDevices::boxplot.stats(v); n <- length(v); m <- mean(v)
   h <- if (n > 1) stats::qt(0.975, n - 1) * stats::sd(v) / sqrt(n) else NA_real_
-  list(stats = A(b$stats), out = A(utils::head(b$out, 300)), n = n, mean = m, lo = if (is.na(h)) NULL else m - h, hi = if (is.na(h)) NULL else m + h)
+  list(stats = A(b$stats), out = A(utils::head(b$out, 300)), n = n, mean = m, lo = if (is.na(h)) NULL else m - h, hi = if (is.na(h)) NULL else m + h, raw = A(v))
 }
 fmt_ci <- function(ci, d = 2, s2 = FALSE) if (s2) paste0("[", fmt_num2s(ci[1]), ", ", fmt_num2s(ci[2]), "]") else paste0("[", fmt_num(ci[1], d), ", ", fmt_num(ci[2], d), "]")
 
@@ -207,7 +207,7 @@ an_pairedt <- function(df, req) {
   sm <- rbind(c(n, mean(x), stats::sd(x)), c(n, mean(y), stats::sd(y)), c(n, mean(d), stats::sd(d)))
   res$grids <- list(list(kind = "grid", title = tr_("平均と差"), corner = "", rows = A(c(sx$label, sy$label, tr_("差（1 − 2）"))), cols = A(c("n", tr_("平均"), tr_("標準偏差"))), fmt = A(c("int", "num2", "num2")), cells = mat(sm),
                          note = paste0(tr_("両方に答えた "), n, tr_(" 人で計算した。"))))
-  res$fig <- list(type = "box", cats = A(c(sx$label, sy$label)), box = list(box_of(x), box_of(y)), catTitle = "", valueTitle = tr_("値"), means = A(c(mean(x), mean(y))), prefer = "mean")
+  res$fig <- list(type = "box", cats = A(c(sx$label, sy$label)), box = list(box_of(x), box_of(y)), catTitle = "", valueTitle = tr_("値"), means = A(c(mean(x), mean(y))), prefer = "mean", paired = TRUE)
   tv <- unname(tt$statistic); dfv <- unname(tt$parameter)
   st <- paste0("t(", dfv, ") = ", fmt_num(tv), ", ", fmt_p(res$p, lead0), ", dz = ", fmt_num(dz))
   res$headline <- list(hl(paste0("t(", dfv, ")"), fmt_num(tv)), hl("p", fmt_p(res$p, lead0, FALSE)), hl("dz", fmt_num(dz)), hl("n", as.character(n)))
@@ -234,7 +234,9 @@ an_pearson <- function(df, req) {
   fit <- stats::lm(y ~ x); b <- unname(stats::coef(fit))
   chk <- list(r = r, p = unname(ct$p.value), lo = ci[1], hi = ci[2], b0 = b[1], b1 = b[2])
   res <- list(test = tr_("ピアソンの相関係数"), p = unname(ct$p.value), n = n_info(nrow(df), n))
-  res$fig <- list(type = "scatter", x = A(x), y = A(y), xTitle = vlab(sx), yTitle = vlab(sy), fit = A(b))
+  # 回帰直線の 95% 信頼帯（母平均の信頼区間）。「回帰の帯つき散布図」で使う
+  xs <- seq(min(x), max(x), length.out = 41); cb <- stats::predict(fit, data.frame(x = xs), interval = "confidence")
+  res$fig <- list(type = "scatter", x = A(x), y = A(y), xTitle = vlab(sx), yTitle = vlab(sy), fit = A(b), band = list(x = A(xs), lo = A(unname(cb[, 2])), hi = A(unname(cb[, 3]))))
   res$grids <- list(list(kind = "grid", title = tr_("相関と回帰直線"), corner = "", rows = A(paste0(sx$label, tr_(" と "), sy$label)), cols = A(c("n", "r", tr_("95% 信頼区間の下限"), tr_("上限"), "p", tr_("切片"), tr_("傾き"))),
                          fmt = A(c("int", "num2", "num2", "num2", "p", "num2", "num2")), cells = mat(matrix(c(n, r, ci, res$p, b), nrow = 1)),
                          note = paste0(tr_("回帰直線は "), sy$label, " = ", fmt_num(b[1]), " + ", fmt_num(b[2]), " × ", sx$label, tr_("。"))))
@@ -291,6 +293,7 @@ an_alpha <- function(df, req) {
                          note = trf("得点は %1$s〜%2$s 点。天井効果は平均 + 標準偏差が %2$s を超える項目、床効果は平均 − 標準偏差が %1$s を下回る項目。修正済み項目−合計相関は、その項目と残りの項目の合計点との相関。0.3 未満、または除くと α が上がる項目を太字にした。", fmt_pts(pmin_), fmt_pts(pmax_))),
                     list(kind = "grid", title = tr_("尺度全体"), corner = "", rows = A(tr_("合計点")), cols = A(c(tr_("項目数"), "n", "α", tr_("標準化 α"), "ω", tr_("項目間相関の平均"), tr_("合計点の平均"), tr_("合計点の標準偏差"))),
                          fmt = A(c("int", "int", "num2", "num2", "num2", "num2", "num2", "num2")), cells = list(list(k, n, a, astd, if (is.na(om)) NULL else om, rb, mean(tot), stats::sd(tot)))))
+  res$fig <- list(type = "scale", names = A(colnames(X)), corr = mat(R), eig = A(eigen(R, symmetric = TRUE, only.values = TRUE)$values), itc = A(itc))
   res$headline <- c(list(hl("α", fmt_num(a))), if (!is.na(om)) list(hl("ω", fmt_num(om))), list(hl(if (identical(LANG, "en")) "Items" else "項目", as.character(k)), hl("n", as.character(n))))
   res$row <- list(stat = paste0("α = ", fmt_num(a)), effect = "")
   lvl <- if (a >= 0.9) tr_("非常に高い") else if (a >= 0.8) tr_("高い") else if (a >= 0.7) tr_("許容できる") else if (a >= 0.6) tr_("やや低い") else tr_("低い")
@@ -348,6 +351,7 @@ an_factor <- function(df, req) {
     res$grids <- c(res$grids, list(list(kind = "grid", title = tr_("因子間相関"), corner = "", rows = A(fn), cols = A(fn), fmt = A(rep("num2", nf)), cells = mat(Phi))))
   }
   pv <- if (rot == "promax" && nf > 1) NULL else colSums(L^2) / p
+  res$fig <- list(type = "scale", names = A(rownames(L)), corr = mat(R[o, o]), eig = A(ev), facs = A(fn), load = mat(L), nf = nf, prefer = "loadbar")
   res$headline <- list(hl(tr_("因子"), as.character(nf)), hl(if (identical(LANG, "en")) "Items" else "項目", as.character(p)), hl("n", as.character(n)))
   res$row <- list(stat = "", effect = "")
   grp <- vapply(seq_len(nf), function(j) { it <- rownames(L)[apply(abs(L), 1, which.max) == j & apply(abs(L), 1, max) >= 0.4]; if (length(it)) trf("%sには%sが高く負荷した", fn[j], paste(it, collapse = tr_("、"))) else trf("%sに高く負荷する項目はなかった", fn[j]) }, "")

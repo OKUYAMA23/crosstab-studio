@@ -30,6 +30,17 @@ finish <- function(res, alpha) {
   res
 }
 
+# 図の種類を選ぶための目印：行（rowOrd）と列（serOrd）が、順序のある回答や数値か。検定の計算には使わない
+fig_flags <- function(res, req) {
+  if (is.null(res$fig) || is.null(res$fig$type)) return(res)
+  ord <- function(lab) { if (is.null(lab)) return(FALSE); for (s in req$slots) if (is.list(s) && !is.null(s$label) && identical(as.character(s$label), as.character(lab))) return(s$type %in% c("ordinal", "numeric")); FALSE }
+  if (identical(res$fig$type, "xtab") && !is.null(res$xtab)) { res$fig$rowOrd <- ord(res$xtab$rowLabel); res$fig$serOrd <- ord(res$xtab$colLabel) }
+  if (identical(res$fig$type, "items")) res$fig$serOrd <- isTRUE(any(vapply(req$slots, function(s) is.list(s) && identical(s$type, "ordinal"), TRUE)))
+  if (identical(res$fig$type, "freq") && !isTRUE(res$fig$multi) && !isTRUE(res$fig$time)) res$fig$rowOrd <- ord(res$fig$catTitle)
+  if (identical(res$fig$type, "box")) res$fig$rowOrd <- ord(res$fig$catTitle)
+  res
+}
+
 small_n_note <- function(chk) {
   if (chk$share_lt5 > 0.2 || chk$min < 1) {
     trf("期待度数が 5 未満のセルが %d 個（%s%%）あります%s。カイ二乗検定の近似が不正確になる目安（5 未満が 20%% 超、または 1 未満がある）に当たります。フィッシャーの正確確率検定を使うか、選択肢をまとめてください。",
@@ -258,7 +269,7 @@ rank_tables <- function(rs, df) {
     out$grids <- list(list(kind = "grid", title = tr_("群ごとの要約"), corner = rs$sg$label, rows = A(levels(g)),
                            cols = A(c("n", tr_("平均"), tr_("標準偏差"), tr_("中央値"), tr_("第1四分位"), tr_("第3四分位"), tr_("平均順位"))),
                            fmt = A(c("int", "num2", "num2", "num2", "num2", "num2", "num1")), cells = mat(sm)))
-    bx <- lapply(levels(g), function(l) { v <- y[g == l]; b <- grDevices::boxplot.stats(v); list(stats = A(b$stats), out = A(b$out), n = length(v)) })
+    bx <- lapply(levels(g), function(l) { v <- y[g == l]; b <- grDevices::boxplot.stats(v); list(stats = A(b$stats), out = A(b$out), n = length(v), raw = A(v)) })
     out$fig <- list(type = "box", cats = A(levels(g)), box = bx, catTitle = rs$sg$label, valueTitle = vlab(rs$sy))
   } else {
     yf <- rs$yf
@@ -458,7 +469,7 @@ an_wsr <- function(df, req) {
   p <- unname(wt$p.value); Z <- stats::qnorm(p / 2, lower.tail = FALSE); r_eff <- Z / sqrt(nz)
   tab <- table(ps$fx, ps$fy)
   res <- list(test = tr_("ウィルコクソンの符号付順位検定"), p = p, n = n_info(nrow(df), ps$n),
-              xtab = xtab_obj(tab, ps$sx$label, ps$sy$label, resid = FALSE), fig = list(type = "xtab", prefer = "heat"))
+              xtab = xtab_obj(tab, ps$sx$label, ps$sy$label, resid = FALSE), fig = list(type = "xtab", prefer = "heat", paired = TRUE))
   up <- sum(d > 0); dn <- sum(d < 0); eq <- sum(d == 0)
   res$grids <- list(list(kind = "grid", title = tr_("回答の変化"), corner = "", rows = A(c(paste0(ps$sx$label, tr_(" のほうが上位")), paste0(ps$sy$label, tr_(" のほうが上位")), tr_("同じ"))),
                          cols = A(c(tr_("人数"), tr_("割合 (%)"))), fmt = A(c("int", "pct")), cells = mat(cbind(c(up, dn, eq), c(up, dn, eq) / ps$n)),
@@ -486,7 +497,7 @@ an_mcnemar <- function(df, req) {
   if (exact) { p <- stats::binom.test(b, b + c, 0.5)$p.value; stat <- paste0(tr_("不一致 "), b, tr_(" 対 "), c); tname <- tr_("マクネマー検定（正確二項検定）") }
   else { mt <- stats::mcnemar.test(tab, correct = TRUE); p <- unname(mt$p.value); stat <- paste0("χ²(1) = ", fmt_num(mt$statistic)); tname <- tr_("マクネマー検定") }
   px <- mean(as.integer(ps$fx) == 1); py <- mean(as.integer(ps$fy) == 1)
-  res <- list(test = tname, p = p, n = n_info(nrow(df), ps$n), xtab = xtab_obj(tab, ps$sx$label, ps$sy$label, resid = FALSE), fig = list(type = "xtab", prefer = "heat"))
+  res <- list(test = tname, p = p, n = n_info(nrow(df), ps$n), xtab = xtab_obj(tab, ps$sx$label, ps$sy$label, resid = FALSE), fig = list(type = "xtab", prefer = "heat", paired = TRUE))
   res$headline <- list(hl(if (exact) tr_("不一致の組") else "χ²(1)", if (exact) paste0(b, tr_(" 対 "), c) else fmt_num(mt$statistic)), hl("p", fmt_p(p, lead0, FALSE)), hl("n", as.character(ps$n)))
   res$row <- list(stat = stat, effect = "")
   res$notes <- if (exact) tr_("回答が食い違った人が 25 人未満のため、正確二項検定を使いました。") else tr_("連続性の補正を行っています。")
@@ -669,6 +680,7 @@ run_analysis <- function(df, req) {
   if (nrow(d) == 0) stop_user(tr_("絞り込みの条件に合う回答がありません。絞り込みを見直してください。"))
   options(cts.alpha = opt(req, "alpha", 0.05))
   res <- a$fun(d, req)
+  res <- fig_flags(res, req)
   if (!isFALSE(res$ok)) res <- as_notes(res, d, req)
   res$type <- req$type
   # 報告書の文では、設問を省略しない名前（full）で書く。表示名を短く書き換えていても、文は元の質問に沿う
