@@ -24,6 +24,9 @@
     prgn: { name: _k('紫—緑'), group: _k('2 方向'), div: ['#762A83', '#AF8DC3', '#F7F7F7', '#7FBF7B', '#1B7837'] },
     brbg: { name: _k('茶—青緑'), group: _k('2 方向'), div: ['#8C510A', '#D8B365', '#F5F5F5', '#5AB4AC', '#01665E'] },
     puor: { name: _k('橙—紫'), group: _k('2 方向'), div: ['#B35806', '#F1A340', '#F7F7F7', '#998EC3', '#542788'] },
+    vivid: { name: _k('あざやか'), tip: _k('はっきりした色で、発表のスライドやポスターで目立つ'), group: _k('多色'), cat: ['#E53935', '#1E88E5', '#FDD835', '#43A047', '#8E24AA', '#FB8C00', '#00ACC1', '#D81B60'] },
+    pop: { name: _k('ポップ'), tip: _k('明るく軽い色合い'), group: _k('多色'), cat: ['#FF5A5F', '#00B8D4', '#FFC93C', '#7B61FF', '#3DDC97', '#FF8A3D', '#2D7FF9', '#FF6FB5'] },
+    rainbow: { name: _k('虹色'), tip: _k('赤から紫へ並ぶ。段階のある回答にも使える'), group: _k('多色'), cat: ['#E53935', '#FB8C00', '#FDD835', '#7CB342', '#00ACC1', '#1E88E5', '#5E35B1', '#D81B60'] },
     cud: { name: 'Okabe-Ito', tip: _k('色覚の違いがあっても見分けやすい 8 色'), group: _k('多色'), cat: ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#56B4E9', '#CC79A7', '#F0E442', '#000000'] },
     muted: { name: 'Paul Tol', tip: _k('落ち着いた色合いで、色覚の違いがあっても見分けやすい'), group: _k('多色'), cat: ['#332288', '#88CCEE', '#44AA99', '#117733', '#999933', '#DDCC77', '#CC6677', '#882255'] },
     npg: { name: _k('Nature 風'), tip: _k('Nature 誌の図でよく見る配色'), group: _k('多色'), cat: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#7E6148'] },
@@ -34,7 +37,7 @@
     dark2: { name: _k('濃い色'), group: _k('多色'), cat: ['#1B9E77', '#D95F02', '#7570B3', '#E7298A', '#66A61E', '#E6AB02', '#A6761D', '#666666'] },
     paired: { name: _k('対の色'), group: _k('多色'), cat: ['#A6CEE3', '#1F78B4', '#B2DF8A', '#33A02C', '#FB9A99', '#E31A1C', '#FDBF6F', '#FF7F00'] },
     office: { name: 'Office', group: _k('多色'), hide: true, cat: ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'] },
-    set2: { name: _k('淡い色'), group: _k('多色'), hide: true, cat: ['#66C2A5', '#FC8D62', '#8DA0CB', '#E78AC3', '#A6D854', '#FFD92F', '#E5C494', '#B3B3B3'] },
+    set2: { name: _k('淡い色'), group: _k('多色'), cat: ['#66C2A5', '#FC8D62', '#8DA0CB', '#E78AC3', '#A6D854', '#FFD92F', '#E5C494', '#B3B3B3'] },
     mono: { name: _k('白黒の模様'), group: _k('白黒'), pat: ['solid', 'white', 'diag', 'dots', 'back', 'cross', 'horiz', 'gray'] }
   };
   function defaults() {
@@ -42,7 +45,7 @@
       fsAxis: 12, fsTick: 12, fsLegend: 12, fsLabel: 11, lwAxis: 1, lwBar: 0.75, lwGrid: 0.5, labels: true, labelDec: 1, showN: true,
       legend: 'right', legFrame: false, legShape: 'square', legTitle: false, tickDir: 'out', tickLen: 4, grid: 'solid', gridColor: '#B3B3B3', frame: 'L',
       transparent: false, palette: 'gray', colorMode: null, colors: {}, min: null, max: null, step: null, vTitle: null, cTitle: null, barW: 70,
-      heatBy: 'row', bar: 'right', barShape: 'smooth', seed: 1, legX: null, legY: null, legBg: null, legNames: {}, labelWhat: 'value', styles: {}, cells: {}, ord: null, sig: false, heads: {}, labelOut: true };
+      heatBy: 'row', bar: 'right', barShape: 'smooth', seed: 1, legX: null, legY: null, legBg: null, legNames: {}, labelWhat: 'value', styles: {}, cells: {}, ord: null, sig: false, heads: {}, labelOut: true, byCat: false };
   }
   function fam(st) { var a = JA_ALIAS[st.fontJa]; return "'" + st.fontEn + "', '" + st.fontJa + "'" + (a ? ", '" + a + "'" : '') + ', sans-serif'; }
   function tw(s, size, st, bold) { mctx.font = (bold ? 'bold ' : '') + size + 'px ' + fam(st).replace(/'/g, '"'); return mctx.measureText(s).width; }
@@ -323,7 +326,10 @@
       return 'url(#' + pid + ')';
     }
     // 系列 sk（と分類 ck）の書式：棒 1 本ごとの指定 → 系列の指定 → 配色 の順に使う。at は、図の上で選ぶための印
+    // 「項目ごとに色を変える」：系列が 1 つの図（箱ひげ図、1 つの設問の棒など）で、分類の並び順に配色の色を使う
+    var CC = null; if (st.byCat) { var dc0 = dimsOf(m, st); if (dc0.cat && !dc0.ser) { var nm0 = dimNames(m, dc0.cat), col0 = seriesColors(nm0, Object.assign({}, st, { colorMode: 'palette', colors: null, styles: {} })); CC = {}; nm0.forEach(function (n, i) { CC[n] = col0[i]; }); } }
     function PS(sk, ck, base) {
+      if (CC && ck !== null && ck !== undefined && CC[ck]) base = CC[ck];
       var a = (st.styles || {})[sk] || {}, b = ck !== null && ck !== undefined && (st.cells || {})[ck + SEP + sk] || {}, f = base;
       if (b.c || b.pat) f = styled(b.c || solidOf(base), b.pat ? b : (a.pat ? a : null));
       function g(k) { return b[k] !== undefined && b[k] !== null ? b[k] : a[k]; }

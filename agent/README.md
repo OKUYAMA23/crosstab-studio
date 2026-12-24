@@ -153,7 +153,7 @@ node cts.mjs inspect 回答.csv
 | `labels` / `showN` | 数値、人数（n）を書くか：`true`・`false` |
 | `sig` | `true` で有意差の印（*）を付ける。平均・箱ひげの仲間と、`multi`、`comptab` で使える |
 | `heads` | 項目の上に見出しを入れる：`{ "項目の名前": "見出し" }`（横向きの棒） |
-| `palette` | 色の組み合わせ：`gray`（初め）、`blue`、`cud`（色覚に配慮した多色）、`rdbu`、`mono`（白黒の模様） |
+| `palette` | 色の組み合わせ：`gray`（初め）、`blue`、`cud`（色覚に配慮した多色）、`vivid`（あざやか）、`pop`（ポップ）、`rainbow`（虹色）、`npg`、`rdbu`、`mono`（白黒の模様） |
 | `vTitle`・`cTitle` | 数値の軸、分類の軸の名前（省けば自動） |
 | `w`・`h` | 幅と高さ（初めは 560 × 340） |
 

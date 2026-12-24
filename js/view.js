@@ -83,6 +83,7 @@
   function paletteGallery(path, cur, only, seed) {
     var groups = {}, order = [];
     Object.keys(Chart.PALETTES).forEach(function (k) { var p = Chart.PALETTES[k]; if (only && only.indexOf(p.group) < 0) return; if (p.hide && cur !== k) return; if (!groups[p.group]) { groups[p.group] = []; order.push(p.group); } groups[p.group].push(k); });
+    order.sort(function (a, b) { return (b === '多色') - (a === '多色'); });   // 色の多い配色を先に見せる
     return order.map(function (g) {
       return '<div class="md-pal-g">' + esc(_t(g)) + '</div><div class="md-pals">' + groups[g].map(function (k) {
         var P = Chart.PALETTES[k], sw = Chart.swatches(k, P.cat ? Math.min(8, P.cat.length) : P.pat ? 6 : 7, seed);
@@ -916,6 +917,7 @@
     var kc = Chart.colorsFor(m, st), h = '', canPat = !Chart.LINEK[Chart.kindOf(m, st)] && !Chart.MARKK[Chart.kindOf(m, st)];
     if (keys.length) h += _t('<div class="md-sub">色の決め方</div>') + tiles('fig.colorMode', [['palette', _t('配色から選ぶ'), MINI.cmode.palette, _t('配色の一覧から 1 つ選ぶと、系列の順にその色を使います。')], ['series', _t('系列ごとに選ぶ'), MINI.cmode.series, _t('系列ごとに好きな色を選びます。まだ選んでいない系列は、配色の色のままです。')]], mode);
     if (!own) h += paletteGallery('fig.palette', st.palette, heat ? ['濃淡', '2 方向'] : null, st.seed);
+    var dm0 = Chart.dimsOf(m, st); if (single && !heat && !pie && dm0.cat && !dm0.ser && !Chart.LINEK[Chart.kindOf(m, st)]) h += '<div class="md-row">' + fCheck(_t('項目ごとに色を変える'), 'fig.byCat') + '</div>';
     if (keys.length && (own || ser.length > 1)) {
       h += '<div class="md-sub">' + (own ? (single ? _t('図の色') : pie ? _t('回答ごとの色と名前') : _t('系列ごとの色と名前')) : (pie ? _t('回答ごとの名前') : _t('系列ごとの名前'))) + '</div>' + keys.map(function (s, i) {
         var nm = (st.legNames || {})[s] || '', set = own && st.colors && st.colors[s];
