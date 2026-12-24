@@ -755,6 +755,7 @@ EN_DICT <- list2env(list(
 "「AI に渡すファイルを作る」を足しました。回答と調べたいことを入れると、アプリのプログラムと一緒に 1 つのファイルになります。氏名などの列は空欄にして入れられます。" = "Added “Make the file for AI”. Add the responses and what you want to find out, and they are packed with the app's program into one file. Columns such as names can be blanked. ",
 "「AI 用 ZIP を作る」を足しました。回答のファイルと研究計画書を選ぶと、AI に渡す ZIP がアプリの中でできます。氏名などの列は空欄にして入れられます。" = "Added “Make a ZIP for AI”. Choose the response file and research plan, and the app makes the ZIP to give to an AI. Columns such as names can be blanked. ",
 "「AI 用 ZIP」を「AI 用ファイル」に改め、何が入っていてどう使うかを画面に書きました。" = "Renamed “ZIP for AI” to “File for AI” and explained on the screen what it contains and how to use it. ",
+"「CSV を開く」からもプロジェクト（.prj）を開けるようにしました。iPhone・iPad で .prj が灰色になって選べない問題を直しました。" = "Projects (.prj) can now also be opened from “Open CSV”. Fixed .prj files being greyed out on iPhone and iPad. ",
 "「CSV を開く」で回答のファイルを選びます。" = "Choose the response file with “Open CSV”.",
 "「{0}」のメニュー" = "Menu for \"{0}\"",
 "「{0}」の上" = "Above \"{0}\"",

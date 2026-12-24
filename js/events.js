@@ -318,7 +318,8 @@
   // ---------------- ボタンの動作
   var act = {
     closeModal: closeModal,
-    openCsv: async function () { var f = await A.pickFile('.csv,.tsv,.txt,.xlsx,.xlsm,.xls'); if (f) A.handleFile(f); },
+    // 書き出したプロジェクト（.prj）もここから開ける。スマホ・タブレットは知らない拡張子を選べなくするので、種類を絞らない
+    openCsv: async function () { var f = await A.pickFile(window.CTS_TOUCH ? '' : '.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.prj,.ctsproj'); if (f) A.handleFile(f); },
     replaceCsv: async function () { var f = await A.pickFile('.csv,.tsv,.txt,.xlsx,.xlsm,.xls'); if (!f) return; try { var r = await A.xlsxIn(new Uint8Array(await f.arrayBuffer()), f.name); await A.loadCsv(r.buf, r.name, true); if (S.P.srcUrl) { S.P.srcUrl = null; A.render(); } } catch (e) { A.toast(e.message, true); } },
     openProject: projectDialog,
     openProjName: function (arg) { closeModal(); A.openProjectByName(arg); },
