@@ -296,7 +296,7 @@
   }
   function applyAs(tab, sid, col, as, alt, auto) {
     var d = def(tab.type), sd = d.slots.find(function (s) { return s.id === sid; }), vr = v(col);
-    if (!vr || convsFor(vr, sd).indexOf(as) < 0) throw new Error(_t('この欄では、この列をその扱い方にできません。'));
+    if (!vr || convsFor(vr, sd).indexOf(as) < 0) throw new Error(_t('この欄ではこの列をその扱い方にできません。'));
     tab.slots[sid] = { col: col, as: as, asCats: alt, cats: alt.length ? defaultCats({ cats: alt, type: as, n: vr.n }, sd) : [] };
     if (auto) tab.slots[sid].asAuto = true;
     autoName(tab);
@@ -595,7 +595,7 @@
   }
 
   window.App = window.App || {};
-  Object.assign(window.App, { theme: theme, setTheme: setTheme, baseProject: baseProject, customGet: customGet, customSet: customSet, defMode: defMode, setDefMode: setDefMode, applyDefaults: applyDefaults, loadUrl: loadUrl, sheetCsvUrl: sheetCsvUrl, xlsxIn: xlsxIn, compVars: compVars, compDefs: compDefs, errLog: errLog, clearErrLog: clearErrLog, logErr: logErr, S: S, MAX_TABS: MAX_TABS, TYPE_NAMES: TYPE_NAMES, $: $, esc: esc, clone: clone, toast: toast, busy: busy, api: api, apiData: apiData, zip: zip, safeName: safeName,
+  Object.assign(window.App, { theme: theme, setTheme: setTheme, baseProject: baseProject, customGet: customGet, customSet: customSet, defMode: defMode, setDefMode: setDefMode, applyDefaults: applyDefaults, loadUrl: loadUrl, fetchSheet: fetchSheet, sheetCsvUrl: sheetCsvUrl, xlsxIn: xlsxIn, compVars: compVars, compDefs: compDefs, errLog: errLog, clearErrLog: clearErrLog, logErr: logErr, S: S, MAX_TABS: MAX_TABS, TYPE_NAMES: TYPE_NAMES, $: $, esc: esc, clone: clone, toast: toast, busy: busy, api: api, apiData: apiData, zip: zip, safeName: safeName,
     v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, itemSlot: itemSlot, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, numOpts: numOpts, autoNumeric: autoNumeric, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
     buildReq: buildReq, markDirty: markDirty, schedule: schedule, scheduleAll: scheduleAll, syncResults: syncResults, commit: commit, undo: undo, redo: redo, fixSel: fixSel, tableDefaults: tableDefaults,
     pickFile: pickFile, saveBlob: saveBlob, baseName: baseName, loadCsv: loadCsv, handleFile: handleFile, newProject: newProject,

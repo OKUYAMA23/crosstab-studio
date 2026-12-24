@@ -115,7 +115,7 @@
   async function reportDocx() { A.busy(true, _t('Word ファイルを作っています')); try { return await buildDocx(); } finally { A.busy(false); } }
   async function saveDocx() {
     if (!S.data) { A.toast(_t('先に CSV ファイルを入れてください。'), true); return; }
-    try { var blob = await reportDocx(); if (await A.saveBlob(blob, A.baseName() + _t('_報告書.docx'), _t('Word 文書'), '.docx')) A.toast(_t('報告書を Word で保存しました。表は Word の表なので、そのまま直せます。')); }
+    try { var blob = await reportDocx(); if (await A.saveBlob(blob, A.baseName() + _t('_報告書.docx'), _t('Word 文書'), '.docx')) A.toast(_t('報告書を Word で保存しました。表は Word の表なのでそのまま直せます。')); }
     catch (e) { A.toast(e && e.name === 'AbortError' ? _t('保存をやめました。') : _t('Word ファイルを作れませんでした（{0}）。', e && e.message || e), true); }
   }
   A.reportDocx = reportDocx; A.saveDocx = saveDocx;

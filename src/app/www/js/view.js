@@ -8,7 +8,7 @@
   function mkConsts() {
     RTABS = [['home', _t('ホーム')], ['data', _t('データ')], ['analysis', _t('解析')], ['figure', _t('図')], ['table', _t('表')], ['export', _t('書き出し')]];
     FONTS_JA = [['MS Gothic', _t('MS ゴシック')], ['MS PGothic', _t('MS P ゴシック')], ['Yu Gothic', _t('游ゴシック')], ['Meiryo', _t('メイリオ')], ['BIZ UDGothic', _t('BIZ UD ゴシック')], ['MS Mincho', _t('MS 明朝')], ['Yu Mincho', _t('游明朝')], ['Hiragino Sans', _t('ヒラギノ角ゴ')], ['Hiragino Mincho ProN', _t('ヒラギノ明朝')]];
-    KIND_TIPS = { cloud: _t('よく出た語ほど大きな文字で並べます。'), wbar: _t('よく出た語を、出現した回答数の多い順に棒で示します。'), net: _t('同じ回答に一緒に出る語どうしを線で結びます。'), hist: _t('数値の分布を、区切った範囲ごとの度数の棒で表します。'), map: _t('似た回答をする選択肢どうしが近くに来るように並べた図です。'), pie: _t('割合を円で表します。グループや設問が複数あるときは、1 つずつ円を並べます。'), stack100: _t('グループごとに、回答の割合を 100% の帯で比べます。クロス集計の基本の図です。'), group: _t('回答ごとの棒をグループ別に並べます。'), stack: _t('人数を積み上げた棒で比べます。'), heat: _t('表の形のまま、値が大きいセルを濃くします。カラーバーで色と値の対応を示します。'), bar: _t('選択肢ごとの棒グラフです。'), line: _t('時間の流れに沿った変化を線で結んで示します。'), mean: _t('群ごとの平均（点）と 95% 信頼区間（線）を示します。平均の比較（t 検定・分散分析）の基本の図です。'), box: _t('数値の分布を箱とひげで比べます。'), scatter: _t('2 つの数値の関係を点で表します。') };
+    KIND_TIPS = { cloud: _t('よく出た語ほど大きな文字で並べます。'), wbar: _t('よく出た語を出現した回答数の多い順に棒で示します。'), net: _t('同じ回答に一緒に出る語どうしを線で結びます。'), hist: _t('数値の分布を区切った範囲ごとの度数の棒で表します。'), map: _t('似た回答をする選択肢どうしが近くに来るように並べた図です。'), pie: _t('割合を円で表します。グループや設問が複数あるときは 1 つずつ円を並べます。'), stack100: _t('グループごとに回答の割合を 100% の帯で比べます。クロス集計の基本の図です。'), group: _t('回答ごとの棒をグループ別に並べます。'), stack: _t('人数を積み上げた棒で比べます。'), heat: _t('表の形のまま、値が大きいセルを濃くします。カラーバーで色と値の対応を示します。'), bar: _t('選択肢ごとの棒グラフです。'), line: _t('時間の流れに沿った変化を線で結んで示します。'), mean: _t('群ごとの平均（点）と 95% 信頼区間（線）を示します。平均の比較（t 検定・分散分析）の基本の図です。'), box: _t('数値の分布を箱とひげで比べます。'), scatter: _t('2 つの数値の関係を点で表します。') };
     LEG_POS = [['right', _t('右')], ['bottom', _t('下')], ['top', _t('上')], ['inTR', _t('図の中（右上）')], ['inTL', _t('図の中（左上）')], ['free', _t('自由な位置')], ['none', _t('なし')]];
     T_DESIGNS = [['grid', _t('格子'), 't_grid', _t('すべてのセルを線で囲みます。')], ['three', _t('三線'), 't_three', _t('上下の太い線と見出しの下の線だけの表です。論文でよく使われます。')], ['stripe', _t('縞'), 't_stripe', _t('1 行おきに薄い色を付けます。')], ['plain', _t('線なし'), 't_plain', _t('見出しの下の線だけにします。')], ['head', _t('見出し塗り'), 't_head', _t('見出しの行を濃い色で塗ります。')]];
     HEAT_BY = [['none', _t('なし')], ['row', _t('行の割合')], ['col', _t('列の割合')], ['count', _t('人数')], ['resid', _t('残差')]];
@@ -138,8 +138,8 @@
     }
     out.push({ caption: x.rowLabel + ' × ' + x.colLabel + _t('（人数{0}）', mode === 'none' ? '' : mode === 'row' ? _t('と行の割合') : _t('と列の割合')), rows: rows, bold: bold, total: { row: true, col: true }, note: notes.join(' '), heat: heat });
     function mtab(cap, M, d, note) { var rr = [[''].concat(x.cols)]; M.forEach(function (r3, i3) { rr.push([x.rows[i3]].concat(r3.map(function (v) { return v === null ? '–' : fixed(v, d); }))); }); out.push({ caption: cap, rows: rr, note: note }); }
-    if (t.expected && x.expected) mtab(_t('期待度数（関連がないと仮定したときの人数）'), x.expected, 1, _t('5 未満のセルが多いときは、フィッシャーの正確確率検定が適しています。'));
-    if (t.resid && x.resid) mtab(_t('調整済み標準化残差'), x.resid, 2, _t('絶対値が {0} を超えるセルは、期待される値との差が有意。', x.crit.toFixed(2)));
+    if (t.expected && x.expected) mtab(_t('期待度数（関連がないと仮定したときの人数）'), x.expected, 1, _t('5 未満のセルが多いときはフィッシャーの正確確率検定が適しています。'));
+    if (t.resid && x.resid) mtab(_t('調整済み標準化残差'), x.resid, 2, _t('絶対値が {0} を超えるセルは期待される値との差が有意。', x.crit.toFixed(2)));
     return out;
   }
   function gridTable(g) {
@@ -298,31 +298,31 @@
         rbSmall({ act: 'save', name: _t('上書き保存'), ic: 'save', tip: _t('データ・解析・図と表の設定をまとめて保存します（Ctrl+S）。'), off: !has }),
         rbSmall({ act: 'saveAs', name: _t('名前を付けて保存'), ic: 'saveas', tip: _t('別の名前でプロジェクトを保存します。'), off: !has })));
     var gEdit = rbGroup(_t('編集'), rbStack(rbSmall({ act: 'undo', name: _t('元に戻す'), ic: 'undo', tip: _t('直前の操作を取り消します（Ctrl+Z）。'), off: !S.undo.length }), rbSmall({ act: 'redo', name: _t('やり直す'), ic: 'redo', tip: _t('取り消した操作をもう一度行います（Ctrl+Y）。'), off: !S.redo.length })));
-    var first = !S.P.tabs.length, bNew = rbLarge({ act: 'newAnalysis', name: first ? _t('解析を始める') : _t('新しい解析'), ic: 'add', tip: first ? _t('解析の種類を選んで、最初の解析を始めます。') : _t('解析の種類を選んで、いちばん下に新しい解析を足します。'), off: !has });
+    var first = !S.P.tabs.length, bNew = rbLarge({ act: 'newAnalysis', name: first ? _t('解析を始める') : _t('新しい解析'), ic: 'add', tip: first ? _t('解析の種類を選んで最初の解析を始めます。') : _t('解析の種類を選んでいちばん下に新しい解析を足します。'), off: !has });
     var sOrder = rbStack(rbSmall({ act: 'moveAn', arg: '-1', name: _t('上へ'), ic: 'up', tip: _t('選んだ解析を 1 つ上へ動かします。見出しをドラッグしても並べ替えられます。'), off: idx < 1 }),
       rbSmall({ act: 'moveAn', arg: '1', name: _t('下へ'), ic: 'down', tip: _t('選んだ解析を 1 つ下へ動かします。'), off: idx < 0 || idx >= S.P.tabs.length - 1 }));
-    var sFold = rbStack(rbSmall({ act: 'foldAll', arg: '1', name: _t('すべて畳む'), ic: 'fold', tip: _t('すべての解析を畳んで、名前だけの一覧にします。有意な解析は名前が赤い太字になります。'), off: !S.P.tabs.length }),
+    var sFold = rbStack(rbSmall({ act: 'foldAll', arg: '1', name: _t('すべて畳む'), ic: 'fold', tip: _t('すべての解析を畳んで名前だけの一覧にします。有意な解析は名前が赤い太字になります。'), off: !S.P.tabs.length }),
       rbSmall({ act: 'foldAll', arg: '0', name: _t('すべて開く'), ic: 'unfold', tip: _t('すべての解析を開きます。'), off: !S.P.tabs.length }));
     var sEditAn = rbStack(rbSmall({ act: 'renameAn', name: _t('名前を変更'), ic: 'rename', tip: _t('選んだ解析の名前を変えます（F2）。図のファイル名にも使われます。'), off: noTab }),
       rbSmall({ act: 'dupTab', name: _t('複製'), ic: 'dup', tip: _t('選んだ解析と同じ設定の解析をもう 1 つ作ります。'), off: noTab }),
       rbSmall({ act: 'delTab', name: _t('削除'), ic: 'del', tip: _t('選んだ解析を削除します（元に戻せます）。'), off: noTab }));
     var bExport = rbLarge({ act: 'exportDlg', name: _t('書き出す'), ic: 'exportall', tip: _t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを選んで保存します。'), off: !has });
-    h.home = gFile + gEdit + rbGroup(_t('解析'), bNew, sEditAn, sOrder, sFold) + rbGroup(_t('書き出し'), bExport, window.CTS_WEB ? rbLarge({ act: 'aiZip', name: _t('AI 用ファイル'), ic: 'aizip', tip: _t('回答・研究計画書・アプリのプログラムを、AI に渡す 1 つのファイルにまとめます。') }) : '') + rbGroup(_t('案内'), rbLarge({ act: 'manual', name: _t('使い方'), ic: 'manual', tip: _t('すべての操作の説明を開きます（F1）。') }));
+    h.home = gFile + gEdit + rbGroup(_t('解析'), bNew, sEditAn, sOrder, sFold) + rbGroup(_t('書き出し'), bExport, window.CTS_WEB ? rbLarge({ act: 'aiZip', name: _t('AI 用ファイル'), ic: 'aizip', tip: _t('回答・調べたいこと・アプリのプログラムを AI に渡す 1 つのファイルにまとめます。') }) : '') + rbGroup(_t('案内'), rbLarge({ act: 'manual', name: _t('使い方'), ic: 'manual', tip: _t('すべての操作の説明を開きます（F1）。') }));
     var sv = S.ui.selVar !== null ? A.v(S.ui.selVar) : null;
     h.data = rbGroup(_t('取り込み'), rbLarge({ act: 'openCsv', name: _t('CSV を開く'), ic: 'csv', tip: _t('回答の CSV ファイル、または Excel ファイル（.xlsx。1 枚目のシート）を選んで読み込みます（Ctrl+O）。') }),
-      rbLarge({ act: 'replaceCsv', name: _t('差し替え'), ic: 'refresh', tip: _t('回答が増えた新しい CSV（または Excel ファイル）に差し替えます。同じ質問の列には、解析の設定を引き継ぎます。'), off: !has }),
+      rbLarge({ act: 'replaceCsv', name: _t('差し替え'), ic: 'refresh', tip: _t('回答が増えた新しい CSV（または Excel ファイル）に差し替えます。同じ質問の列には解析の設定を引き継ぎます。'), off: !has }),
       rbStack(rbSmall({ act: 'openUrl', name: _t('URL から'), ic: 'link', tip: _t('Google フォームの回答のスプレッドシートを、URL から読み込みます（共有の設定が必要です）。') }),
         rbSmall({ act: 'refreshUrl', name: _t('最新に更新'), ic: 'refresh', tip: _t('URL から読み込んだスプレッドシートを読み込み直し、増えた回答を反映します。解析の設定は残ります。'), off: !(has && S.P.srcUrl) }))) +
-      rbGroup(_t('列を作る'), rbLarge({ act: 'scoreNew', name: _t('尺度得点を作る'), ic: 'add', tip: _t('複数の項目（順序のある質問）の平均点・合計点を、新しい列として作ります。t 検定や相関などで使えます。'), off: !has }), rbLarge({ act: 'cutNew', name: _t('値で群に分ける'), ic: 'cut', tip: _t('数値や尺度得点を、中央値・平均・指定した値で「高群」「低群」などに分けた列を作ります。'), off: !has || !S.P.vars.some(function (y) { return y.type === 'numeric'; }) }), rbLarge({ act: 'periodNew', name: _t('日時で回に分ける'), ic: 'period', tip: _t('タイムスタンプの日時で回答を「第 1 回」「第 2 回」…に分けた列を作ります。回どうしの比較（クロス集計・t 検定・分散分析など）に使えます。'), off: !has || !S.P.vars.some(function (y) { return y.type === 'time'; }) })) +
+      rbGroup(_t('列を作る'), rbLarge({ act: 'scoreNew', name: _t('尺度得点を作る'), ic: 'add', tip: _t('複数の項目（順序のある質問）の平均点・合計点を新しい列として作ります。t 検定や相関などで使えます。'), off: !has }), rbLarge({ act: 'cutNew', name: _t('値で群に分ける'), ic: 'cut', tip: _t('数値や尺度得点を中央値・平均・指定した値で「高群」「低群」などに分けた列を作ります。'), off: !has || !S.P.vars.some(function (y) { return y.type === 'numeric'; }) }), rbLarge({ act: 'periodNew', name: _t('日時で回に分ける'), ic: 'period', tip: _t('タイムスタンプの日時で回答を「第 1 回」「第 2 回」…に分けた列を作ります。回どうしの比較（クロス集計・t 検定・分散分析など）に使えます。'), off: !has || !S.P.vars.some(function (y) { return y.type === 'time'; }) })) +
       rbGroup(_t('表示'), rbRadio('ui.dataView', 'vars', _t('質問の一覧'), 'vars', _t('列（質問）ごとの種類と回答数を表示します。'), !has, true), rbRadio('ui.dataView', 'raw', _t('回答の一覧'), 'data', _t('回答そのものを表で表示します。'), !has, true)) +
       rbGroup(_t('選んだ列'), rbStack(_t('<label class="md-rfield" data-tip="選んだ列の種類を変えます。自動の判定が合わないときに直します。">種類<select data-var="type"') + (sv ? '' : ' disabled') + '>' + options([['nominal', _t('単一回答')], ['ordinal', _t('順序あり')], ['multi', _t('複数回答')], ['numeric', _t('数値')], ['time', _t('日時')], ['text', _t('使わない（自由記述など）')]], sv ? (sv.type === 'empty' ? 'text' : sv.type) : '') + '</select></label>',
         rbSmall({ act: 'freqOfVar', name: _t('この列を集計'), ic: 'add', tip: _t('選んだ列の単純集計を作ります。'), off: !sv || !A.isCat(sv) })));
-    h.analysis = rbGroup(_t('解析'), bNew, rbLarge({ act: 'changeType', name: _t('種類を変える'), ic: 'change', tip: _t('選んだ列はそのままで、解析の種類だけを変えます。'), off: noTab }), sEditAn) +
+    h.analysis = rbGroup(_t('解析'), bNew, rbLarge({ act: 'changeType', name: _t('種類を変える'), ic: 'change', tip: _t('選んだ列はそのままで解析の種類だけを変えます。'), off: noTab }), sEditAn) +
       rbGroup(_t('並びと開閉'), sOrder, sFold) +
       rbGroup(_t('列'), rbLarge({ act: 'swap', name: _t('行と列を入れ替え'), ic: 'swap', tip: _t('2 つの質問の役割（行と列）を入れ替えます。'), off: !canSwap })) +
       rbGroup(_t('計算'), rbLarge({ act: 'rerun', name: _t('計算し直す'), ic: 'refresh', tip: _t('選んだ解析をもう一度計算します。'), off: noTab }));
     var km = m ? A.figShelf(m, kindNow) : ['stack100', 'group', 'heat'], heat = kindNow === 'heat';
-    h.figure = rbGroup(_t('図'), rbStack(rbSmall({ act: 'addFig', name: _t('図を追加'), ic: 'figadd', tip: _t('この解析に、別の種類の図をもう 1 つ足します。図 1、図 2 … と番号が付きます。'), off: !m }),
+    h.figure = rbGroup(_t('図'), rbStack(rbSmall({ act: 'addFig', name: _t('図を追加'), ic: 'figadd', tip: _t('この解析に別の種類の図をもう 1 つ足します。図 1、図 2 … と番号が付きます。'), off: !m }),
         rbSmall({ act: 'delFig', name: _t('図を削除'), ic: 'figdel', tip: _t('選んだ図を削除します（元に戻せます）。'), off: noFig }),
         rbSmall({ act: 'figReset', name: _t('最初の状態'), ic: 'refresh', tip: _t('選んだ図の設定を最初の状態に戻します。'), off: noFig }))) +
       rbGroup(_t('種類'), km.map(function (k) { return rbBtn('large', { radio: 'fig.kind', val: k, name: _t(Chart.KIND_NAMES[k]), ic: 'k_' + k, tip: kindTip(k), off: noFig, on: k === kindNow }); }).join('') + rbLarge({ act: 'figPick', name: _t('すべての図'), ic: 'allfigs', tip: _t('この解析で使えるすべての図を、いまのデータで描いた見本から選びます。'), off: noFig })) +
@@ -334,7 +334,7 @@
       rbGroup(_t('文字'), rbStack(rbSelect(_t('和文'), 'fig.fontJa', FONTS_JA, _t('図の中の日本語の書体です。'), noFig), rbSelect(_t('欧文'), 'fig.fontEn', FONTS_EN, _t('図の中の英数字の書体です。'), noFig),
         '<div class="md-rfield">' + rbCombo(_t('大きさ'), 'fig.fsAll', 'dl_fs', _t('図の文字の大きさをまとめて変えます。細かくは作業ウィンドウで変えられます。'), noFig) +
         _t('<button class="md-rbtn md-small" data-act="fsStep" data-arg="1" data-tip="文字を 1 段階大きくします。"{0}>{1}</button><button class="md-rbtn md-small" data-act="fsStep" data-arg="-1" data-tip="文字を 1 段階小さくします。"', noFig ? ' disabled' : '', window.icon('fup', 20)) + (noFig ? ' disabled' : '') + '>' + window.icon('fdown', 20) + '</button></div>')) +
-      rbGroup(_t('色と表示'), rbLarge({ act: 'palettePop', arg: 'fig.palette', name: _t('配色'), ic: 'palette', tip: _t('色の組み合わせを一覧から選びます。系列ごとに色を選ぶときは、作業ウィンドウの「色」で「系列ごとに選ぶ」にします。'), off: noFig }),
+      rbGroup(_t('色と表示'), rbLarge({ act: 'palettePop', arg: 'fig.palette', name: _t('配色'), ic: 'palette', tip: _t('色の組み合わせを一覧から選びます。系列ごとに色を選ぶときは作業ウィンドウの「色」で「系列ごとに選ぶ」にします。'), off: noFig }),
         rbStack(rbToggle('fig.labels', _t('値のラベル'), 'labels', _t('棒の中や先に数値を書きます。入りきらない所は自動で省きます。'), noFig), rbToggle('fig.showN', _t('人数 (n)'), 'nlabel', _t('グループの名前の下に人数を書きます。'), noFig), rbToggle('fig.transparent', _t('背景を透明に'), 'transparent', _t('図の背景を透明にします。スライドに重ねるときに使います。'), noFig)));
     var ts = tab ? tab.tstyle : null;
     h.table = rbGroup(_t('デザイン'), T_DESIGNS.map(function (d) { return rbBtn('large', { act: 'tDesign', arg: d[0], name: d[1], ic: d[2], tip: d[3], off: !ok, on: ts && ts.design === d[0] }); }).join('')) +
@@ -350,16 +350,16 @@
     h.export = rbGroup(_t('書き出し'), rbLarge({ act: 'exportDlg', name: _t('書き出す'), ic: 'exportall', tip: _t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを選んで保存します。'), off: !has }),
         rbLarge({ act: 'goReport', name: _t('報告書を見る'), ic: 'report', tip: _t('☑ を付けた解析の文と表を 1 つにまとめた報告書を表示します。'), off: !has })) +
       rbGroup(_t('書き出す解析'), rbStack(rbSmall({ act: 'checkAll', arg: '1', name: _t('すべて選ぶ'), ic: 'checkall', tip: _t('すべての解析に ☑ を付けます。'), off: !S.P.tabs.length }), rbSmall({ act: 'checkAll', arg: '0', name: _t('すべて外す'), ic: 'uncheck', tip: _t('すべての解析の ☑ を外します。'), off: !S.P.tabs.length }))) +
-      rbGroup(_t('選んだ図'), rbLarge({ act: 'figPng', name: _t('画像で保存'), ic: 'png', tip: _t('選んだ図を、画面に出ている形と大きさのまま PNG 画像で保存します。'), off: noFig }),
+      rbGroup(_t('選んだ図'), rbLarge({ act: 'figPng', name: _t('画像で保存'), ic: 'png', tip: _t('選んだ図を画面に出ている形と大きさのまま PNG 画像で保存します。'), off: noFig }),
         rbStack(rbSmall({ act: 'figSvg', name: _t('SVG で保存'), ic: 'svg', tip: _t('選んだ図を SVG（拡大しても粗くならない形式）で保存します。'), off: noFig }), rbSmall({ act: 'figCopy', name: _t('図をコピー'), ic: 'copy', tip: _t('選んだ図を画像としてコピーします。'), off: noFig }))) +
       rbGroup(_t('報告書の中身'), rbStack(rbToggle('rep.tables', _t('表を入れる'), 'table', _t('報告書に各解析の表を入れます。'), !has), rbToggle('rep.holm', _t('補正後の p'), 'holm', _t('検定を繰り返したことを考えて、ホルム法で補正した p を一覧に入れます。'), !has),
           rbSmall({ act: 'resetAllText', name: _t('定型文に戻す'), ic: 'refresh', tip: _t('書き換えた文をすべて、結果から作った定型文に戻します。'), off: !anyEdited })));
     h.settings = rbGroup(_t('判定と表記'), rbStack(rbSelect(_t('有意水準'), 'set.alpha', [[0.05, _t('5%（0.05）')], [0.01, _t('1%（0.01）')], [0.1, _t('10%（0.10）')]], _t('「有意」と判定する基準です。すべての解析に使われます。'), false, 'num'),
         rbSelect(_t('p の表記'), 'set.lead0', [['true', 'p = 0.012'], ['false', 'p = .012']], _t('p 値の書き方です。投稿先や指導者の指定に合わせます。'), false, 'boolstr'))) +
       rbGroup(_t('図'), rbStack(rbSelect(_t('自動の文字'), 'set.figLang', [['ja', _t('日本語')], ['en', _t('英語')]], _t('軸の名前など、図に自動で入る文字の言語です。'), false),
-        rbSelect(_t('画像の細かさ'), 'set.pngScale', [[1, _t('標準')], [2, _t('2 倍（資料向け）')], [4, _t('4 倍（印刷向け）')]], _t('画像で保存するときの細かさです。貼り付けたときの大きさは、画面と同じになります。'), false, 'num'))) +
+        rbSelect(_t('画像の細かさ'), 'set.pngScale', [[1, _t('標準')], [2, _t('2 倍（資料向け）')], [4, _t('4 倍（印刷向け）')]], _t('画像で保存するときの細かさです。貼り付けたときの大きさは画面と同じになります。'), false, 'num'))) +
       rbGroup(_t('画面'), rbStack(rbSelect(_t('拡大'), 'set.zoom', [[90, '90%'], [100, '100%'], [115, '115%'], [130, '130%']], _t('画面全体の大きさを変えます。'), false, 'num'))) +
-      rbGroup(_t('情報'), rbLarge({ act: 'about', name: _t('このアプリ'), ic: 'info', tip: _t('使っている統計手法と、計算をしている R の情報を表示します。') }) + rbLarge({ act: 'feedback', name: _t('ご意見・不具合'), ic: 'report', tip: _t('不具合の報告や、ご意見・要望を送る方法を表示します（GitHub を使います）。') }));
+      rbGroup(_t('情報'), rbLarge({ act: 'about', name: _t('このアプリ'), ic: 'info', tip: _t('使っている統計手法と計算をしている R の情報を表示します。') }) + rbLarge({ act: 'feedback', name: _t('ご意見・不具合'), ic: 'report', tip: _t('不具合の報告や、ご意見・要望を送る方法を表示します（GitHub を使います）。') }));
     $('#md_ribbon').innerHTML = RTABS.map(function (t) { return '<div class="md-ribbon-body' + (S.ui.rtab === t[0] ? ' active' : '') + '" data-tab="' + t[0] + '">' + h[t[0]] + '</div>'; }).join('');
   }
 
@@ -454,7 +454,7 @@
   }
   function dropHtml() {
     var list = projListHtml();
-    return '<div class="md-drop" id="md_drop">' + window.icon('csv', 56) + _t('<h1>ここに CSV ファイルをドロップ</h1><p>Google フォームの回答（スプレッドシートの「ファイル → ダウンロード → カンマ区切り形式（.csv）」）をそのまま入れられます。Excel ファイル（.xlsx）も、1 枚目のシートを読み込めます。1 行目が質問、2 行目以降が回答の表です。</p><div class="md-row"><button class="md-btn md-btn-primary" data-act="openCsv">ファイルを選ぶ</button><button class="md-btn" data-act="openUrl">Google スプレッドシートの URL から</button><button class="md-btn" data-act="manual">使い方</button></div>{0}<p>データはこのパソコンの中だけで処理され、外部には送信されません。</p></div>', list);
+    return '<div class="md-drop" id="md_drop">' + window.icon('csv', 56) + _t('<h1>ここに CSV ファイルをドロップ</h1><p>Google フォームの回答（スプレッドシートの「ファイル → ダウンロード → カンマ区切り形式（.csv）」）をそのまま入れられます。Excel ファイル（.xlsx）も 1 枚目のシートを読み込めます。1 行目が質問、2 行目以降が回答の表です。</p><div class="md-row"><button class="md-btn md-btn-primary" data-act="openCsv">ファイルを選ぶ</button><button class="md-btn" data-act="openUrl">Google スプレッドシートの URL から</button><button class="md-btn" data-act="manual">使い方</button></div>{0}<p>データはこのパソコンの中だけで処理され、外部には送信されません。</p></div>', list);
   }
   // 数値の列：直した回答・読めない回答の件数と、確かめる画面へのボタン。数値として読める選択肢の列には切り替えのボタン
   function numCell(x) {
@@ -513,7 +513,7 @@
   function analysisPage() {
     if (!S.P.tabs.length) {
       var cnt = {}; S.P.vars.forEach(function (x) { cnt[x.type] = (cnt[x.type] || 0) + 1; });
-      return _t('<div class="md-page"><div class="md-block"><div class="md-empty"><b>データを読み込みました（回答 {0} 件、{1} 列）</b><br>{2}として読み取りました。<button class="md-link" data-view="data">列の読み取り方を確かめる</button><br><br><button class="md-btn md-btn-primary" data-act="newAnalysis">解析を始める</button><br><br>解析の種類を選ぶと、この画面に解析の欄ができます。その欄で設問を選ぶと、すぐに結果が出ます。<br>解析を足すと、この画面の下へ順に並びます。見出しの ∨ で畳めます。</div></div></div>', S.data.nrow, S.data.ncol, ['nominal', 'ordinal', 'multi', 'numeric'].filter(function (k) { return cnt[k]; }).map(function (k) { return A.TYPE_NAMES[k] + ' ' + cnt[k] + _t(' 列'); }).join(_t('、')));
+      return _t('<div class="md-page"><div class="md-block"><div class="md-empty"><b>データを読み込みました（回答 {0} 件、{1} 列）</b><br>{2}として読み取りました。<button class="md-link" data-view="data">列の読み取り方を確かめる</button><br><br><button class="md-btn md-btn-primary" data-act="newAnalysis">解析を始める</button><br><br>解析の種類を選ぶとこの画面に解析の欄ができます。その欄で設問を選ぶとすぐに結果が出ます。<br>解析を足すとこの画面の下へ順に並びます。見出しの ∨ で畳めます。</div></div></div>', S.data.nrow, S.data.ncol, ['nominal', 'ordinal', 'multi', 'numeric'].filter(function (k) { return cnt[k]; }).map(function (k) { return A.TYPE_NAMES[k] + ' ' + cnt[k] + _t(' 列'); }).join(_t('、')));
     }
     return '<div class="md-page" id="md_anpage">' + S.P.tabs.map(sectionHtml).join('') + '<div class="md-addrow"><button class="md-btn" data-act="newAnalysis"' + (S.P.tabs.length >= A.MAX_TABS ? ' disabled' : '') + _t('>＋ 新しい解析</button></div></div>');
   }
@@ -544,7 +544,7 @@
       (list ? '<div class="md-items">' + list + '</div>' : '') +
       '<select class="md-in' + (cols.length < 2 && !(sd.optional && !cols.length) ? ' md-empty-sel' : '') + '" data-additem="' + sd.id + '" data-tab="' + tab.id + '">' + opts + '</select>' +
       (same.length ? '<div class="md-qact" style="text-align:left;margin-top:6px"><button class="md-btn md-btn-sm" data-act="itemAddSame" data-arg="' + tab.id + ':' + sd.id + _t('" data-tip="選んだ設問と同じ選択肢の設問（◎ の付いたもの）を、すべて追加します。">同じ選択肢の設問をすべて追加（{0} 個）</button></div>', same.length) : '') +
-      (cols.length === 1 ? _t('<div class="md-hint" style="margin:6px 0 0">比べる設問をもう 1 つ以上選んでください。◎ は、選んだ設問と同じ選択肢の設問です。</div>') : '') + '</div></div>';
+      (cols.length === 1 ? _t('<div class="md-hint" style="margin:6px 0 0">比べる設問をもう 1 つ以上選んでください。◎ は選んだ設問と同じ選択肢の設問です。</div>') : '') + '</div></div>';
   }
   function qselHtml(tab) {
     var d = A.def(tab.type), cols = d.slots.map(function (sd) { return sd.many ? null : tab.slots[sd.id].col; });
@@ -633,7 +633,7 @@
       rows.push([String(x.no), x.tab.name, r.test, (r.row && r.row.stat) || '–', hasP ? fmtP(r.p) + star(r.p) : '–'].concat(holm ? [hasP && hp !== null ? fmtP(hp) + star(hp) : '–'] : [], grouped ? [hasP ? holmGroup(x.tab) || _t('報告書全体') : '–'] : [], [(r.row && r.row.effect) || '–', String(r.n ? r.n.used : '')]));
     });
     var k = S.holm ? S.holm.k : 0;
-    return { caption: _t('検定の一覧'), rows: rows, textCols: [true, true], note: _t('有意水準は {0}%。', S.P.settings.alpha * 100) + _t('* は有意水準を下回った検定（丸める前の p で判定）。') + (holm ? (grouped ? _t('補正後の p は、「補正の族」が同じ検定ごとにホルム法で補正した値（{0}）。', S.holm.groups.map(function (g) { return _t('{0} {1} 件', g.name || _t('報告書全体'), g.k); }).join(_t('、'))) + _t('検定を繰り返すと、関連がなくても偶然に有意となる検定が出やすくなるため、結論には補正後の p も参照する。')
+    return { caption: _t('検定の一覧'), rows: rows, textCols: [true, true], note: _t('有意水準は {0}%。', S.P.settings.alpha * 100) + _t('* は有意水準を下回った検定（丸める前の p で判定）。') + (items.some(function (x) { return (x.tab.type === 'multi' || x.tab.type === 'comptab') && x.res.p !== null && x.res.p !== undefined; }) ? _t('項目ごとに検定した解析（複数回答のクロス集計、多くの項目の群比較の表）の p は、項目の数で補正した値のうち最も小さいもの。') : '') + (holm ? (grouped ? _t('補正後の p は「補正の族」が同じ検定ごとにホルム法で補正した値（{0}）。', S.holm.groups.map(function (g) { return _t('{0} {1} 件', g.name || _t('報告書全体'), g.k); }).join(_t('、'))) + _t('検定を繰り返すと、関連がなくても偶然に有意となる検定が出やすくなるため、結論には補正後の p も参照する。')
       : _t('補正後の p は、この報告書の {0} 件の検定をまとめてホルム法で補正した値。検定を繰り返すと、関連がなくても偶然に有意となる検定が出やすくなるため、結論には補正後の p も参照する。', k)) : '') };
   }
   function repMeta() {
@@ -680,7 +680,7 @@
   }
   function reportHtml() {
     var n = repItems().length;
-    return '<div class="md-page"><div class="md-doc"><input class="md-doctitle" type="text" data-set="proj.title" value="' + esc(S.P.title) + _t('" data-tip="報告書の題名です。"><div class="md-meta">☑ を付けた {0} 件の解析を、上から順にまとめています。PDF には図と表も入ります。文は各解析の「報告書の文」で書き換えられます。<span class="md-row" style="margin-top:6px"><button class="md-btn md-btn-primary" data-act="repPdf">PDF で保存（図・表を含む）</button><button class="md-btn" data-act="repDocx">Word で保存</button><button class="md-btn" data-act="repTxt">テキストで保存</button><button class="md-btn" data-act="repCopy">全文をコピー</button><button class="md-btn" data-view="analysis">解析に戻る</button></span></div>', n) +
+    return '<div class="md-page"><div class="md-doc"><input class="md-doctitle" type="text" data-set="proj.title" value="' + esc(S.P.title) + _t('" data-tip="報告書の題名です。"><div class="md-meta">☑ を付けた {0} 件の解析を上から順にまとめています。PDF には図と表も入ります。文は各解析の「報告書の文」で書き換えられます。<span class="md-row" style="margin-top:6px"><button class="md-btn md-btn-primary" data-act="repPdf">PDF で保存（図・表を含む）</button><button class="md-btn" data-act="repDocx">Word で保存</button><button class="md-btn" data-act="repTxt">テキストで保存</button><button class="md-btn" data-act="repCopy">全文をコピー</button><button class="md-btn" data-view="analysis">解析に戻る</button></span></div>', n) +
       '<pre class="md-reportpre">' + esc(reportPlain()) + '</pre></div></div>';
   }
 
@@ -704,13 +704,13 @@
     var anyOk = S.P.tabs.some(function (t) { return S.results[t.id] && S.results[t.id].ok; });
     return sec(_t('はじめに（作業の順番）'),
       step(1, !!S.data, _t('CSV を入れる'), _t('回答のファイルを画面にドロップします。'), 'openCsv'),
-      step(2, S.P.tabs.length > 0, S.P.tabs.length ? _t('解析を足す') : _t('解析を始める'), _t('種類を選ぶと、画面の下へ順に並びます。'), 'newAnalysis'),
-      step(3, anyOk, _t('設問を選ぶ'), _t('解析の欄で設問を選ぶと、すぐに p 値・表・図・文が出ます。'), 'goTab', 'analysis'),
+      step(2, S.P.tabs.length > 0, S.P.tabs.length ? _t('解析を足す') : _t('解析を始める'), _t('種類を選ぶと画面の下へ順に並びます。'), 'newAnalysis'),
+      step(3, anyOk, _t('設問を選ぶ'), _t('解析の欄で設問を選ぶとすぐに p 値・表・図・文が出ます。'), 'goTab', 'analysis'),
       step(4, false, _t('図と表を整える'), _t('図や表をクリックして、文字・線・色を変えます。'), 'goTab', 'figure'),
       step(5, false, _t('まとめて書き出す'), _t('☑ を付けた解析の図・Excel・報告書を保存します。'), 'exportAll')) +
       sec(_t('今の状態'), hint(!S.data ? _t('データがまだありません。') : _t('データ：{0}（回答 {1} 件、{2} 列）。解析 {3} 件。', S.data.name, S.data.nrow, S.data.ncol, S.P.tabs.length)),
-        hint(_t('見出しの ∨ で解析を畳めます。有意な解析は、畳んでいても名前が赤い太字になります。'))) +
-      sec(_t('保存'), hint(_t('「上書き保存」で、データ（CSV の中身）・解析・図と表の設定を 1 つのプロジェクトとしてアプリの中に保存します。次からは「プロジェクトを開く」で、CSV なしで元どおりに開けます。') + (S.projName ? _t('今のプロジェクト：') + S.projName : '')),
+        hint(_t('見出しの ∨ で解析を畳めます。有意な解析は畳んでいても名前が赤い太字になります。'))) +
+      sec(_t('保存'), hint(_t('「上書き保存」で、データ（CSV の中身）・解析・図と表の設定を 1 つのプロジェクトとしてアプリの中に保存します。次からは「プロジェクトを開く」で CSV なしで元どおりに開けます。') + (S.projName ? _t('今のプロジェクト：') + S.projName : '')),
         '<div class="md-row"><button class="md-btn" data-act="save"' + (S.data ? '' : ' disabled') + _t('>上書き保存</button><button class="md-btn" data-act="openProject">プロジェクトを開く</button></div>'));
   }
   // 無効回答とフラッグの一覧（行番号、回答の一部、解除などのボタン）
@@ -722,7 +722,7 @@
   }
   function marksSecs() {
     var mk = S.P.rowMarks || {}, xs = A.markedRows('x'), fs = A.markedRows('f');
-    if (!xs.length && !fs.length) return sec(_t('無効回答とフラッグ'), hint(_t('「データ」タブの「回答の一覧」で、行の「無効」にチェックを入れると、その回答をすべての解析から除きます。「フラッグ」は目印で、解析には含めます。どちらもここに一覧が出ます。')));
+    if (!xs.length && !fs.length) return sec(_t('無効回答とフラッグ'), hint(_t('「データ」タブの「回答の一覧」で、行の「無効」にチェックを入れると、その回答をすべての解析から除きます。「フラッグ」は目印で解析には含めます。どちらもここに一覧が出ます。')));
     function item(r, kind) {
       return '<div class="md-mkrow"><div class="md-mkhead"><b>' + _t('{0} 行目', r) + '</b><span class="md-mksnip" data-tip="' + esc(rowSnippet(r)) + '">' + esc(rowSnippet(r)) + '</span></div><div class="md-row">' +
         _t('<button class="md-btn md-btn-sm" data-act="rowShow" data-arg="{0}" data-tip="「回答の一覧」でこの行を表示します。">表示</button>', r) +
@@ -737,7 +737,7 @@
     if (!S.data) return needTab(_t('データ'));
     var x = S.ui.selVar !== null ? A.v(S.ui.selVar) : null;
     if (!x) return marksSecs() + sec(_t('列の設定'), hint(_t('左の一覧で列をクリックすると、その列の種類と回答の内訳をここで確認できます。'))) +
-      sec(_t('種類の見分け方'), hint(_t('単一回答：1 つだけ選ぶ質問。順序あり：「あてはまる〜あてはまらない」のように段階がある質問。複数回答：あてはまるものをすべて選ぶ質問。自動の判定が合わないときは、種類を選び直してください。')));
+      sec(_t('種類の見分け方'), hint(_t('単一回答：1 つだけ選ぶ質問。順序あり：「あてはまる〜あてはまらない」のように段階がある質問。複数回答：あてはまるものをすべて選ぶ質問。自動の判定が合わないときは種類を選び直してください。')));
     var mx = Math.max.apply(null, (x.cats || []).map(function (c) { return c.n; }).concat([1]));
     var h = (S.ui.dataView === 'raw' ? marksSecs() : '') + sec(_t('列 {0} の設定', x.col), _t('<label class="md-field"><span>表示名</span><input type="text" data-varlabel="') + x.col + '" value="' + esc(x.label) + '"></label>',
       grid2(_t('<label class="md-field"><span>種類</span><select data-var="type">') + options([['nominal', _t('単一回答')], ['ordinal', _t('順序あり')], ['multi', _t('複数回答')], ['numeric', _t('数値')], ['text', _t('使わない（自由記述など）')]], x.type === 'time' || x.type === 'empty' ? 'text' : x.type) + '</select></label>',
@@ -746,7 +746,7 @@
       sec(_t('質問文'), '<div class="md-hint" style="color:var(--t-1e2f26);white-space:pre-wrap">' + esc(x.header) + '</div>');
     if (A.isCat(x)) h += sec(_t('回答の内訳（{0} 人が回答）', x.n), x.type === 'multi' ? x.cats.map(function (c) {
       return '<div class="md-bar" data-tip="' + esc(c.v) + '"><span class="md-bl">' + esc(c.v) + '</span><span class="md-bb"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><span class="md-bn">' + c.n + '</span></div>';
-    }).join('') : orderList('var:' + x.col, x.cats.map(function (c) { return { id: c.v, label: c.v, extra: '<span class="md-bb"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><span class="md-bn">' + c.n + '</span>' }; })) + (x.type !== 'multi' ? _t('<div class="md-row" style="margin-top:6px"><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="rev" data-tip="選択肢の並びを逆にします。">逆の順</button><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="count" data-tip="人数の多い選択肢から並べます。">人数の多い順</button><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="auto" data-tip="データを読み込んだときの並びに戻します。">自動の並び</button></div>') : ''), hint(x.type === 'ordinal' ? _t('段階の順に並べてください。選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かします。並びは、この列を使う解析の表と図にもすぐ反映されます。点の付け方は下の「配点」で選べます。') : x.type === 'multi' ? _t('複数回答は、選択肢ごとに選んだ人数を数えます。') : _t('並びは、表や図の順番になります。選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かすと、この列を使う解析の表と図にもすぐ反映されます。')),
+    }).join('') : orderList('var:' + x.col, x.cats.map(function (c) { return { id: c.v, label: c.v, extra: '<span class="md-bb"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><span class="md-bn">' + c.n + '</span>' }; })) + (x.type !== 'multi' ? _t('<div class="md-row" style="margin-top:6px"><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="rev" data-tip="選択肢の並びを逆にします。">逆の順</button><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="count" data-tip="人数の多い選択肢から並べます。">人数の多い順</button><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="auto" data-tip="データを読み込んだときの並びに戻します。">自動の並び</button></div>') : ''), hint(x.type === 'ordinal' ? _t('段階の順に並べてください。選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かします。並びはこの列を使う解析の表と図にもすぐ反映されます。点の付け方は下の「配点」で選べます。') : x.type === 'multi' ? _t('複数回答は選択肢ごとに選んだ人数を数えます。') : _t('並びは表や図の順番になります。選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かすと、この列を使う解析の表と図にもすぐ反映されます。')),
       _t('<button class="md-btn" data-act="freqOfVar">この列を集計する</button>'));
     else if (x.type === 'numeric' && x.summary) h += sec(_t('数値の要約'), hint(_t('最小 {0}、中央値 {1}、平均 {2}、最大 {3}（{4} 人が回答）', x.summary.min, x.summary.median, (+x.summary.mean).toFixed(2), x.summary.max, x.n)));
     else h += sec(_t('回答'), hint(x.n + _t(' 人が回答しています。この種類の列は解析に使いません。')));
@@ -758,7 +758,7 @@
           return '<div class="md-bar md-ptrow"><span class="md-bl" data-tip="' + esc(c.v) + '">' + esc(c.v) + '</span>' +
             (mode === 'custom' ? '<input type="text" inputmode="decimal" class="md-pt" data-varpt="' + i + '" value="' + esc(String(cp[c.v])) + _t('" data-tip="この選択肢の点を入れます。小数や負の数も使えます。">') : '<span class="md-pt">' + cp[c.v] + '</span>') + '</div>';
         }).join(''),
-        hint(_t('平均の比較・相関・回帰・尺度得点など、得点を使う解析すべてに使います。順位を使う検定では、点の高い側を上位として扱います。')));
+        hint(_t('平均の比較・相関・回帰・尺度得点など、得点を使う解析すべてに使います。順位を使う検定では点の高い側を上位として扱います。')));
     }
     return h;
   }
@@ -788,7 +788,7 @@
     var x = A.v(sl.col); if (!x) return '';
     var sd = A.def(tab.type).slots.find(function (q) { return q.id === sid; });
     // 選択肢が数字の列を、得点で計算しているとき（自分で選んだとき、または前の版で作った解析）
-    if (!sl.as && A.autoNumeric(x, sd)) return '<div class="md-aswarn">' + esc(_t('「{0}」の選択肢は数字ですが、この解析では選択肢に付けた得点（1, 2, 3 …）で計算しています。金額などの値そのもので計算するには、列の一覧で「〔数値として扱う〕」を選んでください。', x.label)) + '</div>';
+    if (!sl.as && A.autoNumeric(x, sd)) return '<div class="md-aswarn">' + esc(_t('「{0}」の選択肢は数字ですが、この解析では選択肢に付けた得点（1, 2, 3 …）で計算しています。金額などの値そのもので計算するには列の一覧で「〔数値として扱う〕」を選んでください。', x.label)) + '</div>';
     if (!sl.as) return '';
     var res = S.results[tab.id], nt = res && res.ok && res.asNotes ? res.asNotes.filter(function (t) { return t.indexOf(x.label) >= 0 || t.indexOf(x.full || x.label) >= 0; }) : [];
     var msg = nt.length ? nt.join('') : _t('この解析では「{0}」（{1}）を{2}として扱っています。', x.label, String(A.TYPE_NAMES[x.type] || x.type).toLowerCase(), String(A.TYPE_NAMES[sl.as] || sl.as).toLowerCase());
@@ -802,13 +802,13 @@
     sl.cats.forEach(function (c, i) {
       var merged = c.on && sl.cats.some(function (k, j) { return j !== i && k.on && k.label === c.label; });
       h += '<div class="md-cat' + (c.on ? '' : ' off') + '"><input type="checkbox" data-cat="' + sid + ':' + i + ':on"' + (c.on ? ' checked' : '') + _t(' data-tip="チェックを外すと、この選択肢を選んだ人を解析から除きます。">') +
-        '<input type="text" data-cat="' + sid + ':' + i + ':label" value="' + esc(c.label) + _t('" data-tip="元の回答：') + esc(c.v) + _t('。名前を書き換えられます。ほかの選択肢と同じ名前にすると、1 つにまとめます。">') +
-        (merged ? _t('<button class="md-merged" data-tip="同じ名前の選択肢とまとめています。押すと、この選択肢だけ元の名前に戻して分けます。">まとめ</button>') : '') + '<span class="md-n">' + (counts[c.v] || 0) + '</span>' +
+        '<input type="text" data-cat="' + sid + ':' + i + ':label" value="' + esc(c.label) + _t('" data-tip="元の回答：') + esc(c.v) + _t('。名前を書き換えられます。ほかの選択肢と同じ名前にすると 1 つにまとめます。">') +
+        (merged ? _t('<button class="md-merged" data-tip="同じ名前の選択肢とまとめています。押すとこの選択肢だけ元の名前に戻して分けます。">まとめ</button>') : '') + '<span class="md-n">' + (counts[c.v] || 0) + '</span>' +
         '<button class="md-mv" data-act="catMove" data-arg="' + sid + ':' + i + (merged ? _t(':-1" data-tip="まとめた群ごと 1 つ上へ"') : _t(':-1" data-tip="1 つ上へ"')) + (bof(i) === 0 ? ' disabled' : '') + '>▲</button><button class="md-mv" data-act="catMove" data-arg="' + sid + ':' + i + (merged ? _t(':1" data-tip="まとめた群ごと 1 つ下へ"') : _t(':1" data-tip="1 つ下へ"')) + (bof(i) === blocks.length - 1 ? ' disabled' : '') + '>▼</button>' +
         (c.label !== c.v ? _t('<div class="md-orig">元の回答：') + esc(c.v) + '</div>' : '') + '</div>';
     });
     var onN = sl.cats.filter(function (c) { return c.on; }).length;
-    return h + '</div><div class="md-row" style="margin-bottom:8px">' + (onN >= 3 ? '<button class="md-btn md-btn-sm" data-act="catTwo" data-arg="' + sid + _t('" data-tip="チェックの入った選択肢を、上半分と下半分の 2 つにまとめます。">上下 2 つにまとめる</button>') : '') +
+    return h + '</div><div class="md-row" style="margin-bottom:8px">' + (onN >= 3 ? '<button class="md-btn md-btn-sm" data-act="catTwo" data-arg="' + sid + _t('" data-tip="チェックの入った選択肢を上半分と下半分の 2 つにまとめます。">上下 2 つにまとめる</button>') : '') +
       '<button class="md-btn md-btn-sm" data-act="catReset" data-arg="' + sid + _t('" data-tip="名前・並び・チェックを最初の状態に戻します。">最初の状態に戻す</button></div>');
   }
   // 回帰分析の説明変数：選択肢のある列ごとに、使う選択肢のチェックを出す（外した選択肢を選んだ人は推定から除く）
@@ -830,13 +830,13 @@
     var slotsH = d.slots.map(function (sd) {
       var sl = tab.slots[sd.id];
       // 回帰分析の説明変数は、設問ごとの回答をそのまま使う（まとめた選択肢の一覧は意味を持たないので出さない）
-      if (sd.many && sd.types.indexOf('numeric') >= 0) return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (sl.cols.length ? _t('：{0} 個の設問', sl.cols.length) : '') + '</div>' + xDropEditor(tab, sd.id, sl) + hint(_t('説明変数は、それぞれの設問の回答をそのまま使います（「無回答」などは除きます）。単一回答の設問は、選択肢の並びの先頭を基準にします。チェックを外した選択肢を選んだ人は、この解析から除きます。'));
+      if (sd.many && sd.types.indexOf('numeric') >= 0) return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (sl.cols.length ? _t('：{0} 個の設問', sl.cols.length) : '') + '</div>' + xDropEditor(tab, sd.id, sl) + hint(_t('説明変数は、それぞれの設問の回答をそのまま使います（「無回答」などは除きます）。単一回答の設問は選択肢の並びの先頭を基準にします。チェックを外した選択肢を選んだ人はこの解析から除きます。'));
       if (sd.many) return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (sl.cols.length ? _t('：{0} 個の設問（人数は合計）', sl.cols.length) : '') + '</div>' + (sl.cols.length ? catsEditor(tab, sd.id, sl, null) : hint(_t('設問はまだ選ばれていません。中央の解析の欄で選んでください。')));
       var x = sl.col !== null ? A.slotVar(tab, sd.id) : null;
       return '<div class="md-sub"><b>' + esc(sd.label) + '</b>' + (x ? _t('：') + esc(x.label) : '') + '</div>' + asWarn(tab, sd.id) + (x ? catsEditor(tab, sd.id, sl, x) : hint(_t('設問はまだ選ばれていません。中央の解析の欄で選んでください。')));
     }).join('');
     // 選択肢を直せる欄があるときだけ、直し方の説明を付ける（数値や回帰分析の説明変数だけのときは付けない）
-    h += sec(_t('選択肢の設定'), slotsH, slotsH.indexOf('<div class="md-cats">') < 0 ? '' : hint(_t('選択肢の名前は書き換えられます。同じ名前にした選択肢は 1 つにまとめ、チェックを外した選択肢は解析から除きます。') + (multiNote ? _t('複数回答で選んだ人が 1% 未満の回答（自由記述）は、最初から「その他」にまとめています。') : '')));
+    h += sec(_t('選択肢の設定'), slotsH, slotsH.indexOf('<div class="md-cats">') < 0 ? '' : hint(_t('選択肢の名前は書き換えられます。同じ名前にした選択肢は 1 つにまとめ、チェックを外した選択肢は解析から除きます。') + (multiNote ? _t('複数回答で選んだ人が 1% 未満の回答（自由記述）は最初から「その他」にまとめています。') : '')));
     var fv = tab.filter && tab.filter.col !== null ? A.v(tab.filter.col) : null;
     h += sec(_t('絞り込み（一部の回答者だけで解析）'), _t('<label class="md-field"><span>条件にする質問</span><select data-filter="col"><option value="">（絞り込まない）</option>') +
       S.P.vars.filter(A.isCat).map(function (x) { return '<option value="' + x.col + '"' + (fv && fv.col === x.col ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select></label>' +
@@ -851,26 +851,26 @@
     var bg = get('fig.legBg'), lab = bg === 'none' ? _t('塗りなし（透明）') : bg ? bg : _t('自動');
     return '<div class="md-row">' + fCheck(_t('枠で囲む'), 'fig.legFrame') + fCheck(_t('質問名を見出しに付ける'), 'fig.legTitle') + '</div>' +
       grid2(_t('<label class="md-field"><span>背景の色</span><button class="md-colbtn" data-act="pickLegBg" data-tip="凡例の背景の色を選びます。「塗りなし」で透明になります。"><i style="background:') + (bg && bg !== 'none' ? bg : 'transparent') + '"></i>' + esc(lab) + '</button></label>', '') +
-      hint(_t('背景の「自動」は、図の中に置いたときだけ白を薄く敷きます。系列の名前は下の「色」の節で変えられます。図の凡例の名前をダブルクリックしても変えられます。'));
+      hint(_t('背景の「自動」は図の中に置いたときだけ白を薄く敷きます。系列の名前は下の「色」の節で変えられます。図の凡例の名前をダブルクリックしても変えられます。'));
   }
   function paneFigure() {
     var tab = A.curTab(); if (!tab) return needTab(_t('図'));
     var res = S.results[tab.id], m = res && res.ok ? Chart.model(res) : null, st = A.curFig();
-    if (!m) return target(tab) + sec(_t('図'), hint(_t('結果が出ると、ここで図を整えられます。先に「解析」で列を選んでください。')), _t('<button class="md-btn" data-act="goTab" data-arg="analysis">解析の設定へ</button>'));
+    if (!m) return target(tab) + sec(_t('図'), hint(_t('結果が出るとここで図を整えられます。先に「解析」で列を選んでください。')), _t('<button class="md-btn" data-act="goTab" data-arg="analysis">解析の設定へ</button>'));
     if (!st) return target(tab) + sec(_t('図'), hint(_t('この解析には図がありません。')), _t('<button class="md-btn md-btn-primary" data-act="addFig">図を追加</button>'));
     var kind = Chart.kindOf(m, st), km = A.figShelf(m, kind), ser = Chart.seriesFor(m, st), cols = Chart.seriesColors(ser, st), heat = kind === 'heat', pie = ['pie', 'donut', 'corr', 'flow', 'radar'].indexOf(kind) >= 0, k = Math.min(S.ui.selFig, tab.figs.length - 1);
     var h = target(tab) + (tab.figs.length > 1 ? '<div class="md-row" style="margin:4px 0">' + tab.figs.map(function (_, i) { return '<button class="md-btn md-btn-sm' + (i === k ? ' md-btn-primary' : '') + '" data-act="selFig" data-arg="' + i + _t('">図 ') + (i + 1) + '</button>'; }).join('') + '</div>' : '');
-    h += sec(_t('図の種類'), tiles('fig.kind', km.map(function (x) { return [x, _t(Chart.KIND_NAMES[x]), window.icon('k_' + x, 30), kindTip(x)]; }), kind), '<button class="md-btn" data-act="figPick" style="width:100%;margin-bottom:6px">' + _t('すべての図から選ぶ…') + '</button>', hint(_t('図は、設定を変えるたびにその場で描き直します。')));
+    h += sec(_t('図の種類'), tiles('fig.kind', km.map(function (x) { return [x, _t(Chart.KIND_NAMES[x]), window.icon('k_' + x, 30), kindTip(x)]; }), kind), '<button class="md-btn" data-act="figPick" style="width:100%;margin-bottom:6px">' + _t('すべての図から選ぶ…') + '</button>', hint(_t('図は設定を変えるたびにその場で描き直します。')));
     // 選択肢の並び：この解析の表と図の並びを、図を見ながら変える（まとめた選択肢は 1 つとして動かす）
     var ordSlots = Object.keys(tab.slots || {}).filter(function (id) { var sl = tab.slots[id]; return sl && sl.cats && A.figOrderLabels(sl).length > 1; });
     if (ordSlots.length) h += sec(_t('選択肢の並び'), ordSlots.map(function (id) {
       var sl = tab.slots[id], labs = A.figOrderLabels(sl), vr = sl.col ? A.slotVar(tab, id) : null;
       return '<div class="md-sub">' + esc(vr ? vr.label : _t('選択肢')) + '</div>' + orderList('fig:' + id, labs.map(function (l) { return { id: l, label: l }; })) + _t('<div class="md-row" style="margin:4px 0 6px"><button class="md-btn md-btn-sm" data-act="figCatOrder" data-arg="{0}:rev" data-tip="選択肢の並びを逆にします。">逆の順</button><button class="md-btn md-btn-sm" data-act="figCatOrder" data-arg="{0}:count" data-tip="人数の多い選択肢から並べます。">人数の多い順</button><button class="md-btn md-btn-sm" data-act="figCatOrder" data-arg="{0}:data" data-tip="「データ」タブで決めた並びに戻します。">データの並び</button></div>', id);
-    }).join(''), hint(_t('選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かします。変わるのは、この解析の表と図の並びです。すべての解析で変えるときは、「データ」タブでその列を選んで変えてください。')));
+    }).join(''), hint(_t('選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かします。変わるのはこの解析の表と図の並びです。すべての解析で変えるときは「データ」タブでその列を選んで変えてください。')));
     // グラフの枠：描く範囲を四方の線で囲むか、左と下の軸だけにするか（見つけやすいように、図の種類のすぐ下に置く）
-    if (!pie && !heat && kind !== 'cloud' && kind !== 'net') h += sec(_t('グラフの枠'), tiles('fig.frame', fromMini('frame', [['L', _t('左と下だけ')], ['box', _t('四方を囲む')]])), hint(_t('「四方を囲む」にすると、グラフを描く範囲を枠で囲みます。枠の太さは「線の太さ」の「軸と枠」で変えられます。')));
+    if (!pie && !heat && kind !== 'cloud' && kind !== 'net') h += sec(_t('グラフの枠'), tiles('fig.frame', fromMini('frame', [['L', _t('左と下だけ')], ['box', _t('四方を囲む')]])), hint(_t('「四方を囲む」にするとグラフを描く範囲を枠で囲みます。枠の太さは「線の太さ」の「軸と枠」で変えられます。')));
     if (!pie) h += sec(_t('軸の名前'), grid2(fText(heat ? _t('上の見出し') : _t('数値の軸の名前'), 'fig.vTitle', { type: 'strnull', ph: _t('自動') }), fText(_t('分類の軸の名前'), 'fig.cTitle', { type: 'strnull', ph: _t('自動') })),
-      hint(_t('空欄は自動の名前になります。消したいときは、図の上の文字をダブルクリックして空にしてください。図の中に題名は入れません。')));
+      hint(_t('空欄は自動の名前になります。消したいときは図の上の文字をダブルクリックして空にしてください。図の中に題名は入れません。')));
     if (heat) h += sec(_t('カラーバー（色と値の対応）'), fSelect(_t('色を決める値'), 'fig.heatBy', HEAT_BY.slice(1).filter(function (x) { return x[0] !== 'resid' || m.resid; })), _t('<div class="md-sub">位置</div>{0}<div class="md-sub">形</div>', tiles('fig.bar', fromMini('bar', [['right', _t('右')], ['bottom', _t('下')], ['none', _t('なし')]]))) + tiles('fig.barShape', fromMini('barShape', [['smooth', _t('なめらか')], ['step', _t('5 段階')]])));
     else if (pie) { if (ser.length > 1) h += sec(_t('凡例'), hint(_t('図の上の凡例をドラッグしても動かせます。')), _t('<div class="md-sub">位置</div>') + tiles('fig.legend', fromMini('leg', LEG_POS.filter(function (x) { return x[0] !== 'inTR' && x[0] !== 'inTL'; }))), legOpts()); }
     else {
@@ -880,7 +880,7 @@
         (outN ? hint(_t('軸の範囲の外にある {0} 個の点は描いていません。計算には含めています。', outN)) : ''),
         _t('<div class="md-sub">目盛りの向き</div>{0}<div class="md-sub">目盛線</div>', tiles('fig.tickDir', fromMini('tick', [['out', _t('外向き')], ['in', _t('内向き')], ['none', _t('なし')]]))) + tiles('fig.grid', fromMini('grid', [['solid', _t('実線')], ['dash', _t('破線')], ['dot', _t('点線')], ['none', _t('なし')]])) +
         grid2(fText(_t('目盛りの長さ'), 'fig.tickLen', { type: 'num' }), fColor(_t('目盛線の色'), 'fig.gridColor')),
-        hint(_t('範囲の空欄は自動です。数値の文字が重なるときは、自動で間引きます。')));
+        hint(_t('範囲の空欄は自動です。数値の文字が重なるときは自動で間引きます。')));
       if (ser.length > 1) h += sec(_t('凡例'), hint(_t('図の上の凡例をドラッグしても動かせます。右・上・下の端に寄せると図の外に並べ、それ以外は置いた位置に置きます。')), _t('<div class="md-sub">位置</div>{0}<div class="md-sub">色見本の形</div>', tiles('fig.legend', fromMini('leg', LEG_POS))) + tiles('fig.legShape', fromMini('shape', [['square', _t('四角')], ['circle', _t('丸')], ['wide', _t('横長')]])),
         legOpts());
     }
@@ -890,13 +890,13 @@
     h += sec(_t('線の太さ'), grid3(fText(_t('軸と枠'), 'fig.lwAxis', { type: 'num', list: 'dl_lw' }), fText(_t('棒の枠'), 'fig.lwBar', { type: 'num', list: 'dl_lw' }), fText(_t('目盛線'), 'fig.lwGrid', { type: 'num', list: 'dl_lw' })));
     h += sec(_t('色'), colorSec(m, st, ser, cols, heat, pie));
     h += sec(_t('大きさ'), grid3(fText(_t('幅'), 'fig.w', { type: 'num' }), fText(_t('高さ'), 'fig.h', { type: 'num' }), fText(_t('棒の太さ (%)'), 'fig.barW', { type: 'num' })), fCheck(_t('文字や棒が重ならない大きさまで自動で広げる'), 'fig.fit'),
-      hint(_t('図の右端・下端・右下の角をドラッグすると、その大きさに変わります。保存される画像は、画面に出ている形と大きさのままです。')));
+      hint(_t('図の右端・下端・右下の角をドラッグすると、その大きさに変わります。保存される画像は画面に出ている形と大きさのままです。')));
     if (!heat && ['box', 'boxpt', 'violin', 'scatter', 'scatband', 'bubble', 'line', 'xline', 'cum', 'density', 'ecdf', 'qq', 'radar'].indexOf(kind) < 0) h += sec(_t('値のラベル'), '<div class="md-row">' + fCheck(_t('値のラベルを出す'), 'fig.labels') + '</div>',
       grid2(fSelect(_t('書く内容'), 'fig.labelWhat', [['value', _t('軸と同じ値')], ['pct', _t('割合 (%)')], ['n', _t('人数（件数）')], ['both', _t('割合と人数の両方')]]), fText(_t('割合の小数の桁'), 'fig.labelDec', { type: 'num' })), ['stack100', 'stack', 'strip', 'diverge'].indexOf(kind) >= 0 ? fCheck(_t('狭い所の値は棒の外に出す'), 'fig.labelOut') : '',
-      hint(pie ? _t('「両方」にすると、割合と人数を 2 行で書きます。扇が小さくて入りきらないところは書きません。') : _t('「両方」にすると「45.0% (9)」のように書きます。人数の軸のときは「9 (45.0%)」です。入りきらないところは自動で省きます。')));
+      hint(pie ? _t('「両方」にすると割合と人数を 2 行で書きます。扇が小さくて入りきらないところは書きません。') : _t('「両方」にすると「45.0% (9)」のように書きます。人数の軸のときは「9 (45.0%)」です。入りきらないところは自動で省きます。')));
     var omit = st.labels ? Chart.render(m, st, S.P.settings.figLang).omitted : 0;      // 場所が足りずに省いた値のラベル
     h += sec(_t('表示'), '<div class="md-row">' + (heat ? fCheck(_t('値のラベル'), 'fig.labels') : '') + fCheck(_t('人数 (n)'), 'fig.showN') + fCheck(_t('背景を透明にする'), 'fig.transparent') + (sigOk(m, kind) ? fCheck(_t('有意差の印（*）'), 'fig.sig') : '') + '</div>',
-      sigOk(m, kind) ? hint(m.pairs ? _t('有意だった組み合わせだけを、かっこと * で示します。3 群以上は、多重比較の補正後の p 値を使います。') : m.catp ? _t('補正後の p 値が有意な項目の名前に * を付けます。') : _t('この解析では、有意な組み合わせがありません。')) : '',
+      sigOk(m, kind) ? hint(m.pairs ? _t('有意だった組み合わせだけをかっこと * で示します。3 群以上は多重比較の補正後の p 値を使います。') : m.catp ? _t('補正後の p 値が有意な項目の名前に * を付けます。') : _t('この解析では有意な組み合わせがありません。')) : '',
       omit ? hint(_t('場所が足りないため、{0} か所の値のラベルを省いています。図を大きくするか、数値の文字を小さくしてください。', omit)) : '');
     if (headOk(m, st, kind)) h += headSec(m, st);
     h += sec(_t('書式の使い回し'), _t('<div class="md-row"><button class="md-btn" data-act="figDefault" data-tip="文字・線・色・大きさの設定を、これから作る図の最初の状態にします。">これからの図の既定にする</button><button class="md-btn" data-act="figApplyAll" data-tip="文字・線・色・凡例・目盛りの設定を、すべての図にそろえます。">すべての図にそろえる</button><button class="md-btn" data-act="figReset">最初の状態に戻す</button></div>'));
@@ -909,13 +909,13 @@
   function headSec(m, st) {
     var o = Chart.ordered(m, st), cs = o[Chart.dimsOf(m, st).cat] || [], own = st.heads || {}, src = Object.keys(own).length ? own : (m.heads || {});
     return '<details class="md-det"' + (Object.keys(own).length ? ' open' : '') + '><summary>' + _t('項目の見出し') + '</summary>' + cs.map(function (c, i) {
-      return '<label class="md-field"><span>' + esc(_t('「{0}」の上', c.length > 24 ? c.slice(0, 24) + '…' : c)) + '</span><input type="text" data-head="' + i + '" value="' + esc(src[c] || '') + '"></label>'; }).join('') + hint(_t('書いた項目の上に、太字の見出しが入ります。項目をまとまりに分けるときに使います。消すと見出しもなくなります。')) + '</details>';
+      return '<label class="md-field"><span>' + esc(_t('「{0}」の上', c.length > 24 ? c.slice(0, 24) + '…' : c)) + '</span><input type="text" data-head="' + i + '" value="' + esc(src[c] || '') + '"></label>'; }).join('') + hint(_t('書いた項目の上に太字の見出しが入ります。項目をまとまりに分けるときに使います。消すと見出しもなくなります。')) + '</details>';
   }
   // 色の節：「配色から選ぶ」か「系列ごとに選ぶ」かを選ぶ。初めは配色から選ぶ
   function colorSec(m, st, ser, cols, heat, pie) {
     var keys = Chart.colorKeys(m, st), mode = Chart.colorMode(st), own = keys.length > 0 && mode === 'series', single = !ser.length;
     var kc = Chart.colorsFor(m, st), h = '', canPat = !Chart.LINEK[Chart.kindOf(m, st)] && !Chart.MARKK[Chart.kindOf(m, st)];
-    if (keys.length) h += _t('<div class="md-sub">色の決め方</div>') + tiles('fig.colorMode', [['palette', _t('配色から選ぶ'), MINI.cmode.palette, _t('配色の一覧から 1 つ選ぶと、系列の順にその色を使います。')], ['series', _t('系列ごとに選ぶ'), MINI.cmode.series, _t('系列ごとに好きな色を選びます。まだ選んでいない系列は、配色の色のままです。')]], mode);
+    if (keys.length) h += _t('<div class="md-sub">色の決め方</div>') + tiles('fig.colorMode', [['palette', _t('配色から選ぶ'), MINI.cmode.palette, _t('配色の一覧から 1 つ選ぶと系列の順にその色を使います。')], ['series', _t('系列ごとに選ぶ'), MINI.cmode.series, _t('系列ごとに好きな色を選びます。まだ選んでいない系列は配色の色のままです。')]], mode);
     if (!own) h += paletteGallery('fig.palette', st.palette, heat ? ['濃淡', '2 方向'] : null, st.seed);
     var dm0 = Chart.dimsOf(m, st); if (single && !heat && !pie && dm0.cat && !dm0.ser && !Chart.LINEK[Chart.kindOf(m, st)]) h += '<div class="md-row">' + fCheck(_t('項目ごとに色を変える'), 'fig.byCat') + '</div>';
     if (keys.length && (own || ser.length > 1)) {
@@ -936,8 +936,8 @@
   function paneTable() {
     var tab = A.curTab(); if (!tab) return needTab(_t('表'));
     var res = S.results[tab.id], ts = tab.tstyle;
-    if (!res || !res.ok) return target(tab) + sec(_t('表'), hint(_t('結果が出ると、ここで表を整えられます。')));
-    var xt = !!res.xtab, h = target(tab) + sec(_t('デザイン'), '<div class="md-tiles">' + T_DESIGNS.map(function (d) { return '<span class="md-tile-cap"><button class="md-tile' + (ts.design === d[0] ? ' on' : '') + '" data-act="tDesign" data-arg="' + d[0] + '" data-tip="' + esc(d[3]) + '">' + window.icon(d[2], 30) + '</button>' + d[1] + '</span>'; }).join('') + '</div>', hint(_t('デザインを選ぶと、線と色がそのデザインの標準に変わります。そのあとで下の設定を変えられます。')));
+    if (!res || !res.ok) return target(tab) + sec(_t('表'), hint(_t('結果が出るとここで表を整えられます。')));
+    var xt = !!res.xtab, h = target(tab) + sec(_t('デザイン'), '<div class="md-tiles">' + T_DESIGNS.map(function (d) { return '<span class="md-tile-cap"><button class="md-tile' + (ts.design === d[0] ? ' on' : '') + '" data-act="tDesign" data-arg="' + d[0] + '" data-tip="' + esc(d[3]) + '">' + window.icon(d[2], 30) + '</button>' + d[1] + '</span>'; }).join('') + '</div>', hint(_t('デザインを選ぶと線と色がそのデザインの標準に変わります。そのあとで下の設定を変えられます。')));
     if (xt) h += sec(_t('表に出す内容'), '<div class="md-row">' + ['row', 'col', 'none'].map(function (k) { return '<label class="md-check"><input type="radio" name="tblpct" data-set="tbl.pct" value="' + k + '"' + (tab.table.pct === k ? ' checked' : '') + '>' + { row: _t('行の割合'), col: _t('列の割合'), none: _t('人数のみ') }[k] + '</label>'; }).join('') + '</div>' +
       (res.xtab.resid ? fCheck(_t('多い・少ないの印（▲▽）を付ける'), 'tbl.marks') + '<div class="md-row">' + fCheck(_t('期待度数の表'), 'tbl.expected') + fCheck(_t('残差の表'), 'tbl.resid') + '</div>' : ''));
     if (xt) h += sec(_t('セルの色分け'), fSelect(_t('色を決める値'), 'tst.heat', HEAT_BY.filter(function (x) { return x[0] !== 'resid' || res.xtab.resid; })),
@@ -957,7 +957,7 @@
     ['docx', 'docx', _t('報告書（Word）'), _t('あとから文や表を直せる報告書。')],
     ['txt', 'txt', _t('報告書（テキスト）'), _t('文と表だけのテキスト。ほかの文書に貼り付けるときに。')],
     ['figs', 'png', _t('図（画像）'), _t('すべての図を PNG か SVG で。')],
-    ['excel', 'excel', _t('Excel'), _t('データと、解析を Excel の関数で再現したシート。')],
+    ['excel', 'excel', _t('Excel'), _t('データと解析を Excel の関数で再現したシート。')],
     ['r', 'rcode', _t('R のコード'), _t('解析を R で計算し直すスクリプトとデータ。')],
     ['prj', 'saveas', _t('プロジェクト（.prj）'), _t('データとすべての設定。別のパソコンで開くときに。')],
     ['all', 'exportall', _t('すべてまとめて'), _t('選んだものをまとめて ZIP かフォルダーに。')]]; }
@@ -972,7 +972,7 @@
     var h = '<div class="md-exp-title">' + esc(f[2]) + '</div><div class="md-exp-target' + (fmt !== 'prj' && !tabs.length ? ' bad' : '') + '">' + esc(tgt) + (fmt !== 'prj' ? _t('<button class="md-btn md-btn-sm" data-act="checkAll" data-arg="1">すべて選ぶ</button>') : '') + '</div>';
     var repOpts = fCheck(_t('各解析の表を入れる'), 'rep.tables') + fCheck(_t('ホルム法で補正した p を検定の一覧に入れる'), 'rep.holm');
     if (fmt === 'pdf') h += hint(_t('「報告書を見る」と同じ内容を PDF にします。文は MS 明朝・Times New Roman（使えない環境では似た字体）、図は画面と同じ形です。')) + repOpts;
-    if (fmt === 'docx') h += hint(_t('Word ファイル（.docx）にします。表は Word の表なので、あとから直せます。図は画像で入ります。')) + repOpts;
+    if (fmt === 'docx') h += hint(_t('Word ファイル（.docx）にします。表は Word の表なのであとから直せます。図は画像で入ります。')) + repOpts;
     if (fmt === 'txt') h += hint(_t('文と表を 1 つのテキストファイル（.txt）にします。図は入りません。')) + repOpts;
     if (fmt === 'figs') {
       var ff = S.ui.expFig || 'png';
@@ -982,13 +982,13 @@
           fSelect(_t('印刷の幅と解像度'), 'set.pngPrint', [['', _t('指定しない（左の倍率）')], ['84-300', _t('1 段幅 84 mm・300 dpi')], ['84-600', _t('1 段幅 84 mm・600 dpi')], ['174-300', _t('2 段幅 174 mm・300 dpi')], ['174-600', _t('2 段幅 174 mm・600 dpi')]])) : '');
     }
     if (fmt === 'excel') h += hint(_t('1 枚目のシートに回答のデータを入れ、右側に ☑ を付けた解析を Excel の関数で再現します。値はコピーではなく式なので、Excel で計算を確かめられます。Excel で再現できない解析は注に書きます。'));
-    if (fmt === 'r') h += hint(_t('☑ を付けた解析を R の標準の関数で計算し直すスクリプト（.R）と、そのためのデータ（CSV）を ZIP で保存します。同じフォルダーで実行すると、R の結果と「アプリの値」を見比べられます。'));
-    if (fmt === 'prj') h += hint(_t('回答のデータ、すべての解析、図と表の設定を 1 つのファイル（.prj）にします。別のパソコンや、この画面の「ファイル」→「プロジェクトを開く」で開けます。回答のデータが入っているので、扱いに注意してください。'));
+    if (fmt === 'r') h += hint(_t('☑ を付けた解析を R の標準の関数で計算し直すスクリプト（.R）と、そのためのデータ（CSV）を ZIP で保存します。同じフォルダーで実行すると R の結果と「アプリの値」を見比べられます。'));
+    if (fmt === 'prj') h += hint(_t('回答のデータ、すべての解析、図と表の設定を 1 つのファイル（.prj）にします。別のパソコンや、この画面の「ファイル」→「プロジェクトを開く」で開けます。回答のデータが入っているので扱いに注意してください。'));
     if (fmt === 'all') {
       var a = S.ui.expAll || { figs: true, excel: true, pdf: true, docx: true, report: true, r: false, prj: false };
       var chk = function (k, label) { return '<label class="md-check"><input type="checkbox" data-expopt="all:' + k + '"' + (a[k] ? ' checked' : '') + '>' + esc(label) + '</label>'; };
-      h += hint(_t('チェックを付けたものを、まとめて保存します。')) + chk('pdf', _t('報告書（PDF）')) + chk('docx', _t('報告書（Word）')) + chk('report', _t('報告書（テキスト）')) + chk('figs', _t('図（PNG、{0} 個）', nfig)) + chk('excel', _t('Excel')) + chk('r', _t('R のコード')) + chk('prj', _t('プロジェクト（.prj）')) +
-        (window.showDirectoryPicker ? '<div class="md-row" style="gap:12px;margin:8px 0 0">' + [['zip', _t('1 つの ZIP にまとめる')], ['dir', _t('フォルダーを選んで、その中に保存する')]].map(function (o) { return '<label class="md-check" style="margin:0"><input type="radio" name="md_expdest" data-expopt="dest:' + o[0] + '"' + ((S.ui.expDest || 'zip') === o[0] ? ' checked' : '') + '>' + esc(o[1]) + '</label>'; }).join('') + '</div>' : hint(_t('1 つの ZIP ファイルにまとめて保存します。')));
+      h += hint(_t('チェックを付けたものをまとめて保存します。')) + chk('pdf', _t('報告書（PDF）')) + chk('docx', _t('報告書（Word）')) + chk('report', _t('報告書（テキスト）')) + chk('figs', _t('図（PNG、{0} 個）', nfig)) + chk('excel', _t('Excel')) + chk('r', _t('R のコード')) + chk('prj', _t('プロジェクト（.prj）')) +
+        (window.showDirectoryPicker ? '<div class="md-row" style="gap:12px;margin:8px 0 0">' + [['zip', _t('1 つの ZIP にまとめる')], ['dir', _t('フォルダーを選んでその中に保存する')]].map(function (o) { return '<label class="md-check" style="margin:0"><input type="radio" name="md_expdest" data-expopt="dest:' + o[0] + '"' + ((S.ui.expDest || 'zip') === o[0] ? ' checked' : '') + '>' + esc(o[1]) + '</label>'; }).join('') + '</div>' : hint(_t('1 つの ZIP ファイルにまとめて保存します。')));
     }
     return h;
   }
@@ -999,9 +999,9 @@
       _t('<div class="md-row"><button class="md-btn md-btn-sm" data-act="checkAll" data-arg="1">すべて選ぶ</button><button class="md-btn md-btn-sm" data-act="checkAll" data-arg="0">すべて外す</button></div>'));
     h += sec(_t('書き出す'), hint(_t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを、次の画面で選びます。')),
       '<button class="md-btn md-btn-primary" data-act="exportDlg"' + (S.data ? '' : ' disabled') + _t('>書き出す…</button>'));
-    h += sec(_t('報告書に入れる内容'), fCheck(_t('各解析の表を入れる'), 'rep.tables'), fCheck(_t('ホルム法で補正した p を一覧に入れる'), 'rep.holm'), hint(_t('補正後の p は、検定を何度も行うと偶然に有意となる結果が増える問題に対応するための値です。')));
+    h += sec(_t('報告書に入れる内容'), fCheck(_t('各解析の表を入れる'), 'rep.tables'), fCheck(_t('ホルム法で補正した p を一覧に入れる'), 'rep.holm'), hint(_t('補正後の p は検定を何度も行うと偶然に有意となる結果が増える問題に対応するための値です。')));
     h += sec(_t('調べたいことと注意'), '<label class="md-field"><span>' + _t('調べたいこと・仮説') + '</span><textarea class="md-in" data-auto data-set="proj.purpose" rows="2">' + esc(S.P.purpose || '') + '</textarea></label><label class="md-field"><span>' + _t('注意') + '</span><textarea class="md-in" data-auto data-set="proj.remarks" rows="2">' + esc(S.P.remarks || '') + '</textarea></label>',
-      hint(_t('書くと、報告書の初めと終わりに入ります。1 行に 1 つずつ書いてください。空欄なら何も入りません。')));
+      hint(_t('書くと報告書の初めと終わりに入ります。1 行に 1 つずつ書いてください。空欄なら何も入りません。')));
     if (tab && res && res.ok && res.p !== null && res.p !== undefined && S.P.report.holm) {
       var gl = []; S.P.tabs.forEach(function (t) { var g = holmGroup(t); if (g && gl.indexOf(g) < 0) gl.push(g); });
       h += sec(_t('ホルム法で補正する範囲（族）'), target(tab), _t('<label class="md-field"><span>補正の族の名前</span><input type="text" list="md_holmgroups" placeholder="報告書全体" data-holmgroup="') + tab.id + '" value="' + esc(holmGroup(tab)) + '"></label><datalist id="md_holmgroups">' + gl.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>',
@@ -1032,7 +1032,7 @@
       row(_t('表のデザイン'), sel('design', des, T_DESIGNS.map(function (t) { return [t[0], t[1]]; }))) + '</table>';
     return sec(_t('既定の設定（新しく始めるとき）'), '<div class="md-row" style="gap:6px">' + seg('init', _t('初期設定')) + seg('custom', _t('カスタム設定')) + '</div>' +
       _t('<div class="md-hint" style="margin:8px 0 0">カスタム設定の中身{0}</div>{1}<div class="md-row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="md-btn" data-act="customSave" data-tip="開いている画面の設定と、選んでいる図・表の書式（字体・大きさなども含む）を、まとめてカスタム設定にします。">今の設定と図・表の書式をまとめて取り込む</button><button class="md-btn" data-act="customApply"{2}>開いているプロジェクトに当てはめる</button></div><div class="md-row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="md-btn" data-act="customExport"{3}>書き出す</button><button class="md-btn" data-act="customImport">読み込む</button><button class="md-btn" data-act="customDelete"{4}>消す</button></div>', c && d && !isNaN(d) ? _t('（最後に変えた日時 {0}/{1}/{2} {3}:{4}）', d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), String(d.getMinutes()).padStart(2, '0')) : _t('（まだありません。ここで選ぶと作られます）'), editor, S.data ? '' : ' disabled', c ? '' : ' disabled', c ? '' : ' disabled'),
-      hint(_t('カスタム設定は、この端末に保存するので、新しい版になっても残ります。「初期設定」を選んでいる間も消えません。保存したプロジェクトを開いたときは、プロジェクトの設定を使います。別の端末で使うときは、書き出したファイルを読み込んでください。')));
+      hint(_t('カスタム設定は、この端末に保存するので、新しい版になっても残ります。「初期設定」を選んでいる間も消えません。保存したプロジェクトを開いたときはプロジェクトの設定を使います。別の端末で使うときは書き出したファイルを読み込んでください。')));
   }
   // アプリの色（画面の枠の色。図と表の色は変えない）
   var THEMES; function mkThemes() { THEMES = [['green', _t('緑（初期）'), '#217346'], ['blue', _t('青'), '#2B579A'], ['red', _t('赤'), '#A4373A']]; } mkThemes(); window.CTS_ONLANG.push(mkThemes);
@@ -1040,19 +1040,19 @@
     var cur = A.theme();
     return sec(_t('アプリの色'), '<div class="md-row" style="gap:6px;flex-wrap:wrap">' + THEMES.map(function (t) {
       return '<button class="md-btn' + (cur === t[0] ? ' md-theme-on' : '') + '" data-act="setTheme" data-arg="' + t[0] + '" style="display:inline-flex;align-items:center;gap:6px"><span style="width:14px;height:14px;background:' + t[2] + ';display:inline-block"></span>' + t[1] + '</button>';
-    }).join('') + '</div>', hint(_t('画面の枠（タイトル・リボン・作業ウィンドウ・ボタン）の色です。図と表の色は変わりません。この端末に保存するので、新しい版になっても残ります。')));
+    }).join('') + '</div>', hint(_t('画面の枠（タイトル・リボン・作業ウィンドウ・ボタン）の色です。図と表の色は変わりません。この端末に保存するので新しい版になっても残ります。')));
   }
   // 言語：画面・結果の文・報告書・Excel・R のコードの言語。端末に保存する
   function langSec() {
     var cur = window.CTS_LANG;
     return sec(window.CTS_LANG === 'en' ? 'Language' : '言語 / Language', '<div class="md-row" style="gap:6px;flex-wrap:wrap">' + [['ja', '日本語'], ['en', 'English']].map(function (l) {
       return '<button class="md-btn' + (cur === l[0] ? ' md-theme-on' : '') + '" data-act="setLang" data-arg="' + l[0] + '">' + l[1] + '</button>';
-    }).join('') + '</div>', hint(_t('画面の文字、解析の結果の文、報告書、Excel ファイル、R のコードの言語です。データの質問文や選択肢はそのまま表示します。この端末に保存するので、新しい版になっても残ります。')));
+    }).join('') + '</div>', hint(_t('画面の文字、解析の結果の文、報告書、Excel ファイル、R のコードの言語です。データの質問文や選択肢はそのまま表示します。この端末に保存するので新しい版になっても残ります。')));
   }
   // 設定の画面（「ファイル」→「設定」）。今開いているプロジェクトの設定と、端末に保存する設定をまとめて出す
   function paneSettings() {
     return langSec() + themeSec() + defaultsSec() + _t('<div class="md-hint" style="margin:10px 0 0;font-weight:700;color:var(--ink-ui)">開いているプロジェクトの設定</div>') + sec(_t('判定と表記'), grid2(fSelect(_t('有意水準'), 'set.alpha', [[0.05, _t('5%（0.05）')], [0.01, _t('1%（0.01）')], [0.1, _t('10%（0.10）')]], 'num'), fSelect(_t('p 値の表記'), 'set.lead0', [['true', 'p = 0.012'], ['false', 'p = .012']], 'boolstr')),
-      hint(_t('有意水準を変えると、すべての解析の判定と定型文が変わります。'))) +
+      hint(_t('有意水準を変えるとすべての解析の判定と定型文が変わります。'))) +
       sec(_t('図'), grid2(fSelect(_t('自動で入る文字'), 'set.figLang', [['ja', _t('日本語')], ['en', _t('英語')]]), fSelect(_t('画像の細かさ'), 'set.pngScale', [[1, _t('標準')], [2, _t('2 倍（資料向け）')], [4, _t('4 倍（印刷向け）')]], 'num')),
         grid2(fSelect(_t('印刷の幅と解像度'), 'set.pngPrint', [['', _t('指定しない（上の倍率）')], ['84-300', _t('1 段幅 84 mm・300 dpi')], ['84-600', _t('1 段幅 84 mm・600 dpi')], ['174-300', _t('2 段幅 174 mm・300 dpi')], ['174-600', _t('2 段幅 174 mm・600 dpi')]]), '<span></span>'),
         hint(_t('印刷の幅と解像度を選ぶと、図をその幅に印刷したときにその解像度になるよう、画像の大きさを決めます（論文の 1 段は約 84 mm、2 段は約 174 mm）。文字を残したまま拡大できる形が必要なときは、図の右クリックの「SVG で保存」を使ってください。')),

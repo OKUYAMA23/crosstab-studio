@@ -114,7 +114,7 @@
           if (await A.saveBlob(new Blob([tx], { type: 'application/octet-stream' }), name + '.prj', _t('CrossTab Studio のプロジェクト'), '.prj')) A.toast(_t('「{0}」を端末に保存しました。', name + '.prj'));
         } catch (e) { A.toast(e.message, true); } } }, '-',
       { name: _t('削除'), danger: true, run: function () {
-        var d = modal(_t('プロジェクトの削除'), '<p style="margin:0 0 8px">' + esc(_t('「{0}」を削除しますか。', name)) + '</p><p class="md-hint" style="margin:0">' + _t('データ・解析・図の設定がすべて消え、元に戻せません。残しておきたいときは、先に「端末に保存」をしてください。') + '</p>', '<button class="md-btn" id="md_pd_no">' + _t('やめる') + '</button><button class="md-btn md-danger" id="md_pd_yes">' + _t('削除する') + '</button>', 440);
+        var d = modal(_t('プロジェクトの削除'), '<p style="margin:0 0 8px">' + esc(_t('「{0}」を削除しますか。', name)) + '</p><p class="md-hint" style="margin:0">' + _t('データ・解析・図の設定がすべて消え、元に戻せません。残しておきたいときは先に「端末に保存」をしてください。') + '</p>', '<button class="md-btn" id="md_pd_no">' + _t('やめる') + '</button><button class="md-btn md-danger" id="md_pd_yes">' + _t('削除する') + '</button>', 440);
         d.querySelector('#md_pd_no').focus(); d.querySelector('#md_pd_no').onclick = function () { closeModal(); if (inDlg) projectDialog(); };
         d.querySelector('#md_pd_yes').onclick = async function () {
           closeModal(); var q = await A.api('/api/proj/delete', { name: name }); if (!q.ok) { A.toast(q.message || _t('削除できませんでした。'), true); return; }
@@ -126,7 +126,7 @@
   async function projectDialog() {
     var d = await A.listProjects(); S.projList = d;
     var rows = d.items.length ? '<div class="md-projrows">' + A.sortProjects(d.items).map(A.projRow).join('') + '</div>'
-      : _t('<div class="md-empty">保存したプロジェクトはまだありません。「上書き保存」で保存すると、ここに並びます。</div>');
+      : _t('<div class="md-empty">保存したプロジェクトはまだありません。「上書き保存」で保存するとここに並びます。</div>');
     modal(_t('プロジェクトを開く'), rows + (d.folder ? _t('<p class="md-hint" style="margin-top:10px">保存先：') + esc(d.folder) + '</p>' : ''), _t('<button class="md-btn" id="md_pfile">ファイルから開く…</button><button class="md-btn" data-act="closeModal">閉じる</button>'), 560);
     // スマホ・タブレットは、知らない拡張子のファイルを選べなくすることがあるので、種類を絞らない
     $('#md_pfile').onclick = async function () { var f = await A.pickFile(window.CTS_TOUCH ? '' : '.prj,.ctsproj,.json'); if (f) { closeModal(); A.handleFile(f); } };
@@ -278,9 +278,9 @@
     }
     (c.fixed || []).forEach(function (r) { rows += row(r, 'fixed'); });
     var rowsF = ''; (c.fail || []).forEach(function (r) { rowsF += row(r, 'fail'); });
-    var body = _t('<p>「{0}」の回答のうち、そのままでは数値として読めなかったものです。値を直すと、その回答をした人すべてに当てはめます。<b>空欄にした回答は解析から除外します。</b></p>', esc(x.label)) +
+    var body = _t('<p>「{0}」の回答のうち、そのままでは数値として読めなかったものです。値を直すとその回答をした人すべてに当てはめます。<b>空欄にした回答は解析から除外します。</b></p>', esc(x.label)) +
       (rows ? _t('<div class="md-sub">自動で直した回答（{0} 件）</div><p class="md-hint">全角数字・単位（歳・時間など）・「約」「くらい」を外し、「3～4」のような範囲は中央の値にしました。</p><table class="md-numclean"><thead><tr><th>回答</th><th>件数</th><th>使う値</th></tr></thead><tbody>', c.nFixed) + rows + '</tbody></table>' : '') +
-      (rowsF ? _t('<div class="md-sub">数値として読めなかった回答（{0} 件）</div><p class="md-hint">値を入れると、その値として使います。空欄のままなら除外します。</p><table class="md-numclean"><thead><tr><th>回答</th><th>件数</th><th>使う値</th></tr></thead><tbody>', c.nFail) + rowsF + '</tbody></table>' : '');
+      (rowsF ? _t('<div class="md-sub">数値として読めなかった回答（{0} 件）</div><p class="md-hint">値を入れるとその値として使います。空欄のままなら除外します。</p><table class="md-numclean"><thead><tr><th>回答</th><th>件数</th><th>使う値</th></tr></thead><tbody>', c.nFail) + rowsF + '</tbody></table>' : '');
     modal(_t('数値の回答を確かめる'), body, _t('<button class="md-btn" data-act="closeModal">やめる</button><button class="md-btn" id="md_nc_reset">最初の状態に戻す</button><button class="md-btn md-btn-primary" id="md_nc_ok">この値で使う</button>'), 560);
     $('#md_nc_reset').onclick = function () { closeModal(); A.commit(function () { delete x.fix; }); rerunCol(col); };
     $('#md_nc_ok').onclick = function () {
@@ -475,7 +475,7 @@
     // 自動保存のスイッチ。まだ名前がないときは、先に名前を付けて保存してからオンにする
     autoSave: function () {
       if (!S.data) return;
-      if (S.P.settings.autoSave) { S.P.settings.autoSave = false; A.markDirty(); A.toast(_t('自動保存をオフにしました。この設定も、次に保存するときにプロジェクトに入ります。')); A.render('chrome'); return; }
+      if (S.P.settings.autoSave) { S.P.settings.autoSave = false; A.markDirty(); A.toast(_t('自動保存をオフにしました。この設定も次に保存するときにプロジェクトに入ります。')); A.render('chrome'); return; }
       function turnOn() { S.P.settings.autoSave = true; A.toast(_t('自動保存をオンにしました。変更すると数秒後に「{0}」へ上書き保存します。', S.projName)); A.markDirty(); A.render('chrome'); }
       if (S.projName) turnOn();
       else askName(_t('自動保存するプロジェクトの名前'), A.baseName(), async function (name) {
@@ -485,7 +485,7 @@
         A.render('chrome');
       });
     },
-    figDefault: function () { var f = A.curFig(), o = {}; FIG_STYLE_KEYS.concat(['w', 'h', 'orient']).forEach(function (k) { o[k] = f[k]; }); A.commit(function () { S.P.figDefault = A.clone(o); }); A.toast(_t('これから作る図に、この書式を使います。')); },
+    figDefault: function () { var f = A.curFig(), o = {}; FIG_STYLE_KEYS.concat(['w', 'h', 'orient']).forEach(function (k) { o[k] = f[k]; }); A.commit(function () { S.P.figDefault = A.clone(o); }); A.toast(_t('これから作る図にこの書式を使います。')); },
     figApplyAll: function () { var f = A.curFig(), o = {}, n = 0; FIG_STYLE_KEYS.forEach(function (k) { o[k] = f[k]; }); A.commit(function () { S.P.tabs.forEach(function (t) { t.figs.forEach(function (g) { Object.assign(g, A.clone(o)); n++; }); }); S.P.figDefault = Object.assign(S.P.figDefault || {}, A.clone(o)); }); A.toast(_t('すべての図の書式をそろえました（{0} 個）。', n)); },
     figReset: function () { var tab = A.curTab(), k = Math.min(S.ui.selFig, tab.figs.length - 1), kind = tab.figs[k].kind; A.commit(function () { tab.figs[k] = A.newFig(); tab.figs[k].kind = kind; if (tab.type === 'timeline' && !(S.P.figDefault && S.P.figDefault.value)) tab.figs[k].value = 'count'; }); },
     addFig: function () { var tab = A.curTab(); if (tab) addFig(tab); },
@@ -508,7 +508,7 @@
       try { if (await A.saveBlob(await tablesPng(tab), A.safeName(tab.name) + _t('_表.png'), _t('PNG 画像'), '.png')) A.toast(_t('表を画像で保存しました。')); } catch (e) { A.toast(_t('表を画像にできませんでした（{0}）。', e.message), true); }
     },
     tDesign: function (arg) { var tab = A.curTab(); if (!tab) return; A.commit(function () { tab.tstyle.design = arg; Object.assign(tab.tstyle, T_PRESET[arg]); }); },
-    tstDefault: function () { var tab = A.curTab(); A.commit(function () { S.P.tstyleDefault = A.clone(tab.tstyle); }); A.toast(_t('これから作る解析の表に、このデザインを使います。')); },
+    tstDefault: function () { var tab = A.curTab(); A.commit(function () { S.P.tstyleDefault = A.clone(tab.tstyle); }); A.toast(_t('これから作る解析の表にこのデザインを使います。')); },
     tstApplyAll: function () { var tab = A.curTab(), o = A.clone(tab.tstyle); A.commit(function () { S.P.tabs.forEach(function (t) { var heat = t.tstyle.heat; t.tstyle = A.clone(o); t.tstyle.heat = t === tab ? o.heat : heat; }); S.P.tstyleDefault = A.clone(o); }); A.toast(_t('すべての表のデザインをそろえました（{0} 個）。', S.P.tabs.length)); },
     tstReset: function () { var tab = A.curTab(); A.commit(function () { tab.tstyle = Object.assign(A.tableDefaults(), A.clone(S.P.tstyleDefault || {})); }); },
     textCopyAt: async function (arg) { var tab = A.tabById(arg), res = resOf(tab); if (!res || !res.ok) return; if (await copyText(tab.reportText !== null ? tab.reportText : res.report)) A.toast(_t('文をコピーしました。')); },
@@ -530,7 +530,7 @@
       var tabs = okTabs(); if (!tabs.length) { A.toast(_t('☑ を付けた解析のうち、結果が出ているものがありません。'), true); return; }
       A.busy(true, _t('R のコードを作っています'));
       try { var fs = await rFiles(tabs); var blob = await A.zip(fs, 'application/zip'); A.busy(false);
-        if (await A.saveBlob(blob, A.baseName() + _t('_Rコード.zip'), 'ZIP', '.zip')) A.toast(_t('R のコード（解析.R）とデータ（解析用データ.csv）を ZIP で保存しました。展開して同じフォルダーで実行すると、R の結果と「アプリの値」を見比べられます。')); return; }
+        if (await A.saveBlob(blob, A.baseName() + _t('_Rコード.zip'), 'ZIP', '.zip')) A.toast(_t('R のコード（解析.R）とデータ（解析用データ.csv）を ZIP で保存しました。展開して同じフォルダーで実行すると R の結果と「アプリの値」を見比べられます。')); return; }
       catch (e) { A.toast(e.message, true); }
       A.busy(false);
     },
@@ -575,7 +575,7 @@
     openUrl: function () {
       var cur = S.P.srcUrl || '';
       modal(_t('Google スプレッドシートから読み込む'),
-        _t('<label class="md-field">回答のスプレッドシートの URL<input type="text" id="md_url" value="{0}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><p class="md-hint" style="margin:8px 0 4px">Google フォームの「回答」タブ →「スプレッドシートにリンク」で開いたスプレッドシートの URL を貼ります。読み込むには、次のどちらかが必要です。</p><ul class="md-hint" style="margin:0;padding-left:1.4em"><li>共有を「リンクを知っている全員（閲覧者）」にする</li><li>「ファイル → 共有 → ウェブに公開」で、シートと CSV を選んで公開し、その URL を使う</li></ul><p class="md-hint" style="margin:8px 0 0;color:#C00000">どちらも、URL を知っている人なら誰でも回答を見られる状態になります。個人を特定できる回答（氏名・メールアドレスなど）を含むときは、この方法を使わず、CSV をダウンロードして入れてください。</p><p class="md-hint" style="margin:6px 0 0">URL はプロジェクトに残すので、あとで「最新に更新」を押すだけで、増えた回答を読み込み直せます（解析の設定は残ります）。</p>', esc(cur)),
+        _t('<label class="md-field">回答のスプレッドシートの URL<input type="text" id="md_url" value="{0}" placeholder="https://docs.google.com/spreadsheets/d/…"></label><p class="md-hint" style="margin:8px 0 4px">Google フォームの「回答」タブ →「スプレッドシートにリンク」で開いたスプレッドシートの URL を貼ります。読み込むには次のどちらかが必要です。</p><ul class="md-hint" style="margin:0;padding-left:1.4em"><li>共有を「リンクを知っている全員（閲覧者）」にする</li><li>「ファイル → 共有 → ウェブに公開」で、シートと CSV を選んで公開し、その URL を使う</li></ul><p class="md-hint" style="margin:8px 0 0;color:#C00000">どちらも URL を知っている人なら誰でも回答を見られる状態になります。個人を特定できる回答（氏名・メールアドレスなど）を含むときは、この方法を使わず、CSV をダウンロードして入れてください。</p><p class="md-hint" style="margin:6px 0 0">URL はプロジェクトに残すので、あとで「最新に更新」を押すだけで、増えた回答を読み込み直せます（解析の設定は残ります）。</p>', esc(cur)),
         _t('<button class="md-btn" data-act="closeModal">やめる</button><button class="md-btn md-btn-primary" id="md_url_go">読み込む</button>'), 560);
       $('#md_url_go').onclick = async function () {
         var u = $('#md_url').value.trim(); if (!u) { A.toast(_t('URL を入れてください。'), true); return; }
@@ -599,11 +599,11 @@
     defMode: function (arg) {
       if (arg === 'custom' && !A.customGet()) { A.toast(_t('まだカスタム設定がありません。設定を整えてから「今の設定をカスタム設定に保存」を押してください。'), true); return; }
       A.setDefMode(arg); A.render('pane'); refreshSettings();
-      A.toast(arg === 'custom' ? _t('これから新しく始めるときは、カスタム設定を使います。') : _t('これから新しく始めるときは、初期設定を使います。カスタム設定は残してあります。'));
+      A.toast(arg === 'custom' ? _t('これから新しく始めるときはカスタム設定を使います。') : _t('これから新しく始めるときは初期設定を使います。カスタム設定は残してあります。'));
     },
     customSave: function () {
       var c = customFromNow();
-      if (A.customGet() && !confirm(_t('保存してあるカスタム設定を、今の設定で置き換えますか。'))) return;
+      if (A.customGet() && !confirm(_t('保存してあるカスタム設定を今の設定で置き換えますか。'))) return;
       if (!A.customSet(c)) { A.toast(_t('この端末に保存できませんでした（ブラウザの保存の設定を確かめてください）。'), true); return; }
       A.setDefMode('custom'); A.render('pane'); refreshSettings();
       A.toast(_t('今の設定をカスタム設定に保存しました。これから新しく始めるときに使います。'));
@@ -627,7 +627,7 @@
       try {
         var j = JSON.parse(await f.text()), c = j && j.kind === 'custom-settings' ? j.custom : null;
         if (!c || typeof c !== 'object') throw new Error(_t('CrossTab Studio のカスタム設定のファイルではありません。'));
-        if (A.customGet() && !confirm(_t('保存してあるカスタム設定を、読み込んだ設定で置き換えますか。'))) return;
+        if (A.customGet() && !confirm(_t('保存してあるカスタム設定を読み込んだ設定で置き換えますか。'))) return;
         A.customSet(c); A.setDefMode('custom'); A.render('pane'); refreshSettings(); A.toast(_t('カスタム設定を読み込みました。これから新しく始めるときに使います。'));
       } catch (e) { A.toast(e.message || _t('読み込めませんでした。'), true); }
     },
@@ -653,7 +653,7 @@
     scoreDel: function (arg) {
       var c = +arg, x = A.v(c); if (!x) return;
       var used = S.P.tabs.filter(function (t) { return Object.keys(t.slots).some(function (k) { var sl = t.slots[k]; return sl.col === c || (sl.cols || []).indexOf(c) >= 0; }); });
-      if (used.length && !confirm(_t('「{0}」は {1} 件の解析で使っています。消すと、その解析の列の選択が外れます。消しますか。', x.label, used.length))) return;
+      if (used.length && !confirm(_t('「{0}」は {1} 件の解析で使っています。消すとその解析の列の選択が外れます。消しますか。', x.label, used.length))) return;
       A.commit(function () {
         S.P.vars = S.P.vars.filter(function (y) { return y.col !== c; });
         S.P.tabs.forEach(function (t) { Object.keys(t.slots).forEach(function (k) { var sl = t.slots[k]; if (sl.col === c) t.slots[k] = { col: null, cats: [] }; if (sl.cols) sl.cols = sl.cols.filter(function (z) { return z !== c; }); }); });
@@ -684,7 +684,7 @@
     feedback: function () {
       var n = A.errLog().length;
       modal(_t('ご意見・不具合の報告'),
-        _t('<p style="margin:0 0 8px">不具合の報告やご意見・要望は、GitHub の「Issues」で受け付けています。送るには GitHub のアカウント（無料）が必要です。</p><p style="margin:0 0 8px"><b>書いた内容は誰でも読めます。</b>アンケートの回答データ、名前や学校名などの個人情報は書かないでください。画面の写真を貼るときも、回答が写っていないか確かめてください。</p><p style="margin:0 0 4px">ボタンを押すと、アプリの版と端末の種類を書き込んだ状態で報告の画面が開きます。</p><div class="md-row" style="gap:8px;margin:8px 0"><button class="md-btn md-btn-primary" data-act="fbOpen" data-arg="bug">不具合を報告する</button><button class="md-btn" data-act="fbOpen" data-arg="idea">ご意見・要望を送る</button></div><div class="md-sub">エラーの記録</div><p class="md-hint" style="margin:0 0 6px">アプリの中で起きたエラーを、この端末の中だけに記録しています（今 {0} 件）。外には送りません。報告するときに写して、報告の「エラーの記録」の欄に貼ると、原因を調べやすくなります。</p><div class="md-row" style="gap:8px"><button class="md-btn" data-act="fbCopyLog"{1}>エラーの記録を写す</button><button class="md-btn" data-act="fbClearLog"{2}>記録を消す</button></div>', n, n ? '' : ' disabled', n ? '' : ' disabled'),
+        _t('<p style="margin:0 0 8px">不具合の報告やご意見・要望は GitHub の「Issues」で受け付けています。送るには GitHub のアカウント（無料）が必要です。</p><p style="margin:0 0 8px"><b>書いた内容は誰でも読めます。</b>アンケートの回答データ、名前や学校名などの個人情報は書かないでください。画面の写真を貼るときも回答が写っていないか確かめてください。</p><p style="margin:0 0 4px">ボタンを押すとアプリの版と端末の種類を書き込んだ状態で報告の画面が開きます。</p><div class="md-row" style="gap:8px;margin:8px 0"><button class="md-btn md-btn-primary" data-act="fbOpen" data-arg="bug">不具合を報告する</button><button class="md-btn" data-act="fbOpen" data-arg="idea">ご意見・要望を送る</button></div><div class="md-sub">エラーの記録</div><p class="md-hint" style="margin:0 0 6px">アプリの中で起きたエラーを、この端末の中だけに記録しています（今 {0} 件）。外には送りません。報告するときに写して、報告の「エラーの記録」の欄に貼ると、原因を調べやすくなります。</p><div class="md-row" style="gap:8px"><button class="md-btn" data-act="fbCopyLog"{1}>エラーの記録を写す</button><button class="md-btn" data-act="fbClearLog"{2}>記録を消す</button></div>', n, n ? '' : ' disabled', n ? '' : ' disabled'),
         _t('<button class="md-btn md-btn-primary" data-act="closeModal">閉じる</button>'), 560);
     },
     fbOpen: function (arg) {
@@ -711,13 +711,13 @@
     }
     var A1 = [
       _t('集計'),
-      [_t('単純集計'), _t('選択肢ごとの人数と割合。「回答の偏りを検定する」を選ぶと、適合度のカイ二乗検定（chisq.test）。複数回答の質問は、選んだ人の割合（合計は 100% を超える）。')],
+      [_t('単純集計'), _t('選択肢ごとの人数と割合。「回答の偏りを検定する」を選ぶと適合度のカイ二乗検定（chisq.test）。複数回答の質問は選んだ人の割合（合計は 100% を超える）。')],
       [_t('複数の設問の単純集計'), _t('同じ選択肢の設問を並べて集計。順序のある回答では、フリードマン検定（friedman.test、すべての設問に答えた人のみ）と効果量 Kendall の W を選べる。')],
       [_t('数値の要約とヒストグラム'), _t('n、平均、標準偏差、最小値、四分位数、中央値、最大値。区切り方は、自動（整数で範囲が狭ければ値ごと）・スタージェスの公式・フリードマン＝ダイアコニスの方法から選ぶ。')],
       [_t('回答日時の推移'), _t('回答日時を日・週・月ごとに数え、累積の割合も示す。')],
       _t('2 つの質問の関連'),
       [_t('カイ二乗検定'), _t('chisq.test（2×2 の表でも補正なしが初期設定。イェーツの補正を選べる）。効果量は Cramér の V（2×2 では φ）。調整済み標準化残差でセルごとの多い・少ないを判定。')],
-      [_t('フィッシャーの正確確率検定'), _t('fisher.test。2×2 の表では条件付き最尤推定のオッズ比と 95% 信頼区間。表が大きく正確な計算が難しいときは、モンテカルロ法（20 万回）に自動で切り替え。')],
+      [_t('フィッシャーの正確確率検定'), _t('fisher.test。2×2 の表では条件付き最尤推定のオッズ比と 95% 信頼区間。表が大きく正確な計算が難しいときはモンテカルロ法（20 万回）に自動で切り替え。')],
       [_t('割合の傾向検定'), _t('prop.trend.test（コクラン・アーミテージ）。段階に等間隔の得点を与える。')],
       [_t('層別のクロス集計'), _t('mantelhaen.test（連続性の補正なし。3×2 以上の表では一般化した CMH 検定）。層ごとの chisq.test。2×2 の表では共通オッズ比（マンテル・ヘンツェル）と 95% 信頼区間、ブレスロー・デイ検定（タロンの補正）。')],
       _t('順序のある回答の比較'),
@@ -726,7 +726,7 @@
       [_t('スピアマンの順位相関'), _t('cor.test(method = "spearman")。')],
       _t('平均の比較'),
       [_t('t 検定'), _t('ウェルチの t 検定（t.test）。分散が等しいと仮定するスチューデントの t 検定も選べる。効果量は Hedges の g。平均の差の 95% 信頼区間。')],
-      [_t('一元配置分散分析'), _t('ウェルチの分散分析（oneway.test）と、ゲームス・ハウエルの方法による多重比較。分散が等しいと仮定する通常の分散分析（テューキーの方法、TukeyHSD）も選べる。効果量は η²。')],
+      [_t('一元配置分散分析'), _t('ウェルチの分散分析（oneway.test）とゲームス・ハウエルの方法による多重比較。分散が等しいと仮定する通常の分散分析（テューキーの方法、TukeyHSD）も選べる。効果量は η²。')],
       [_t('対応のある t 検定'), _t('t.test(paired = TRUE)。効果量は dz（差の平均 ÷ 差の標準偏差）。差の 95% 信頼区間。')],
       _t('同じ人の 2 つの回答'),
       [_t('ウィルコクソンの符号付順位検定'), _t('wilcox.test(paired = TRUE)。')],
@@ -741,7 +741,7 @@
       _t('尺度・多変量'),
       [_t('尺度の信頼性'), _t('クロンバックの α と標準化 α、ω 係数（1 因子の factanal の負荷量から）。項目ごとの平均・標準偏差、天井効果・床効果（平均 ± 標準偏差が得点の範囲を超えるか）、項目と残りの合計との相関、その項目を除いたときの α。逆転項目は得点を反転して計算。')],
       [_t('確認的因子分析'), _t('最尤法（基本の R の optim で推定。因子の分散を 1 に固定し、因子間の相関を推定）。χ² 検定、CFI、TLI、RMSEA と 90% 信頼区間、SRMR、標準化負荷量、標準誤差（ヘッセ行列から）、因子ごとの ω（合成信頼性）と AVE。段階の得点を数値として扱う。')],
-      [_t('探索的因子分析'), _t('最尤法（factanal）。回転はプロマックス（因子間相関も示す）またはバリマックス。因子の数は、自動のときは固有値が 1 を超える数（カイザー基準）。')],
+      [_t('探索的因子分析'), _t('最尤法（factanal）。回転はプロマックス（因子間相関も示す）またはバリマックス。因子の数は自動のときは固有値が 1 を超える数（カイザー基準）。')],
       [_t('コレスポンデンス分析'), _t('標準化残差の行列の特異値分解。行と列の両方を主座標で示す（対称マップ）。関連の有無はカイ二乗検定で示す。')],
       _t('自由記述'),
       [_t('テキストマイニング'), _t('文をブラウザの単語分割（Intl.Segmenter）で語に分け、漢字・カタカナの続く語をつなげ、助詞などを除く。頻出語、Jaccard 係数による共起ネットワーク（配置はフルクターマン・ラインゴールド法、まとまりはラベル伝播法）。グループを選ぶと、語ごとにカイ二乗検定を行い、ホルム法で補正。')]
@@ -749,20 +749,20 @@
     return '<p><b>CrossTab Studio</b>' + v + _t('　アンケート（Google フォームの回答など）の集計と検定を行うソフトです。計算はすべて') + (web ? _t('この端末のブラウザの中で動く R（webR）') : _t('このパソコンの中の R')) + (S.r ? _t('（バージョン {0}）', esc(S.r)) : '') + _t('で行います。</p>') +
       h(_t('データの扱い')) +
       '<ul style="margin:0;padding-left:1.4em">' +
-      _t('<li>読み込んだデータと結果は、') + (web ? _t('この端末の中') : _t('このパソコンの中')) + _t('だけで扱い、外部に送信しません。AI のサービスにもつないでいません。</li>') +
+      _t('<li>読み込んだデータと結果は') + (web ? _t('この端末の中') : _t('このパソコンの中')) + _t('だけで扱い、外部に送信しません。AI のサービスにもつないでいません。</li>') +
       _t('<li>Google スプレッドシートの URL から読み込むときは、そのスプレッドシートから回答を受け取るだけで、こちらから何かを送ることはありません。読み込むには、スプレッドシートを「リンクを知っている全員」に共有するか、ウェブに公開する必要があります。</li>') +
-      _t('<li>Excel ファイル（.xlsx）は、1 枚目のシートを CSV と同じ形の表に直して読み込みます。日付は「年/月/日 時:分:秒」の文字にします。プロジェクトには、直した表（CSV）を保存します。</li>') +
+      _t('<li>Excel ファイル（.xlsx）は、1 枚目のシートを CSV と同じ形の表に直して読み込みます。日付は「年/月/日 時:分:秒」の文字にします。プロジェクトには直した表（CSV）を保存します。</li>') +
       _t('<li>プロジェクトは') + (web ? _t('この端末（ブラウザの中）に保存します。ブラウザのデータを消すと消えるので、大事なものは「ファイル」→「プロジェクトをファイルに書き出す」で .prj ファイルにも保存してください。') : _t('アプリのフォルダーの「projects」に保存します。')) + '</li>' +
       '</ul>' +
       h(_t('解析と計算の方法')) + tbl([_t('解析'), _t('使う R の関数と出力')], A1) +
       h(_t('すべての解析に共通の決まり')) +
       '<ul style="margin:0;padding-left:1.4em">' +
-      _t('<li>順序のある回答は、先頭の選択肢を上位として順位や得点を付けます。</li>') +
+      _t('<li>順序のある回答は先頭の選択肢を上位として順位や得点を付けます。</li>') +
       _t('<li>無回答と、チェックを外した選択肢を選んだ人は、その解析から除きます。数値の回答は、全角数字・単位・範囲（「1〜2 時間」など）を直してから使い、数値にできない回答は除きます。</li>') +
-      _t('<li>p 値は「関連がない（差がない）」という仮定のもとで、今回以上の偏りが出る確率です。有意でないことは、関連がないことの証明にはなりません。</li>') +
+      _t('<li>p 値は「関連がない（差がない）」という仮定のもとで今回以上の偏りが出る確率です。有意でないことは、関連がないことの証明にはなりません。</li>') +
       _t('<li>報告書では、☑ を付けた検定をまとめてホルム法で補正した p も示します（設定で切り替えられます）。</li>') +
-      _t('<li>「平均と信頼区間」の図の線は、t 分布による平均の 95% 信頼区間です。</li>') +
-      _t('<li>尺度得点（データの「尺度得点を作る」）は、選んだ項目の得点（逆転項目は反転）の平均または合計です。すべての項目に答えた人だけ得点を出します。作り方は、その得点を使った解析の「方法」に書きます。</li>') +
+      _t('<li>「平均と信頼区間」の図の線は t 分布による平均の 95% 信頼区間です。</li>') +
+      _t('<li>尺度得点（データの「尺度得点を作る」）は、選んだ項目の得点（逆転項目は反転）の平均または合計です。すべての項目に答えた人だけ得点を出します。作り方はその得点を使った解析の「方法」に書きます。</li>') +
       '</ul>' +
       h(_t('Excel での再現')) +
       _t('<p style="margin:0">Excel ファイルには、データと、解析の計算を Excel の関数で書いたセルを入れます。結果の値は貼り付けず、すべて数式なので、計算の過程を確かめられます。次のものは Excel の関数では求められないため載せていません。アプリの値を使ってください。</p>') +
@@ -773,21 +773,21 @@
       _t('<li>コレスポンデンス分析の次元と座標（特異値分解のため。関連のカイ二乗検定までは載せます）</li>') +
       _t('<li>テキストマイニング（語の分割のため）</li>') +
       _t('<li>層別のクロス集計の、一般化した CMH 検定（3×2 以上の表）と、共通オッズ比の信頼区間・ブレスロー・デイ検定（層ごとのカイ二乗検定と、2×2 の表の CMH 検定・共通オッズ比までは載せます）</li>') +
-      _t('<li>尺度の信頼性の ω 係数と、確認的因子分析（反復計算で求めるため）</li>') +
+      _t('<li>尺度の信頼性の ω 係数と確認的因子分析（反復計算で求めるため）</li>') +
       _t('<li>ロジスティック回帰分析（係数を反復計算で求めるため。重回帰分析は X\'X の逆行列で再現します）</li></ul>') +
       _t('<p style="margin:4px 0 0">自由度が小数になるウェルチの検定の p は、Excel の T.DIST・F.DIST が自由度の小数を切り捨てるため、BETA.DIST で求めています。</p>') +
       h(_t('R のコードでの確かめ')) +
-      _t('<p style="margin:0">「書き出し」→「R のコード」で、☑ を付けた解析を R の標準の関数（chisq.test、t.test、lm など）で計算し直すスクリプト（解析.R）と、そのためのデータ（解析用データ.csv）を保存できます。選択肢のまとめ方、絞り込み、尺度得点の作り方もスクリプトの中にコードとして書きます。数値の列は、アプリが直した値（「40分」→ 40 など）をデータに足して使います。実行すると、各解析の結果のあとに「>> アプリの値」が表示されます。テキストマイニングと回答日時の推移は、アプリの中の処理を使うためコードにしていません。確認的因子分析は、パッケージ lavaan があればそれで計算し直します。</p>') +
+      _t('<p style="margin:0">「書き出し」→「R のコード」で、☑ を付けた解析を R の標準の関数（chisq.test、t.test、lm など）で計算し直すスクリプト（解析.R）と、そのためのデータ（解析用データ.csv）を保存できます。選択肢のまとめ方、絞り込み、尺度得点の作り方もスクリプトの中にコードとして書きます。数値の列はアプリが直した値（「40分」→ 40 など）をデータに足して使います。実行すると各解析の結果のあとに「>> アプリの値」が表示されます。テキストマイニングと回答日時の推移はアプリの中の処理を使うためコードにしていません。確認的因子分析はパッケージ lavaan があればそれで計算し直します。</p>') +
       h(_t('報告書（PDF）の字体')) +
-      _t('<p style="margin:0">本文と表は、和文を MS 明朝、英数字を Times New Roman で書きます（') + (web ? _t('パソコンの Chrome・Edge で、字体の使用を許可したとき') : _t('パソコンに入っているとき')) + _t('）。使えないときは、形の近い BIZ UD明朝と Tinos で書きます。見出しと図は BIZ UDPゴシックです。</p>') +
+      _t('<p style="margin:0">本文と表は、和文を MS 明朝、英数字を Times New Roman で書きます（') + (web ? _t('パソコンの Chrome・Edge で字体の使用を許可したとき') : _t('パソコンに入っているとき')) + _t('）。使えないときは形の近い BIZ UD明朝と Tinos で書きます。見出しと図は BIZ UDPゴシックです。</p>') +
       h(_t('論文などでの引用のしかた')) +
-      _t('<p style="margin:0">論文・レポート・発表などでこのアプリを使ったときは、引用していただけると幸いです。このアプリは広く配布されている一般的なソフトではないため、APA 方式などでは、本文で使ったことと版を書き、参考文献にも挙げます。計算に使った R も挙げるのが一般的です。投稿先や提出先に決まりがあるときは、そちらに合わせてください。本文の書き方の例：「集計と検定には CrossTab Studio（バージョン ') + esc(window.CTS_APP_VERSION || '') + '; ' + A.citeList()[0].inText.replace(/^（|）、.*$/g, '') + _t('）を用いた。」</p>') +
+      _t('<p style="margin:0">論文・レポート・発表などでこのアプリを使ったときは引用していただけると幸いです。このアプリは広く配布されている一般的なソフトではないため、APA 方式などでは、本文で使ったことと版を書き、参考文献にも挙げます。計算に使った R も挙げるのが一般的です。投稿先や提出先に決まりがあるときはそちらに合わせてください。本文の書き方の例：「集計と検定には CrossTab Studio（バージョン ') + esc(window.CTS_APP_VERSION || '') + '; ' + A.citeList()[0].inText.replace(/^（|）、.*$/g, '') + _t('）を用いた。」</p>') +
       '<table class="md-t0" style="width:100%;margin-top:6px">' + A.citeList().map(function (c) {
         return '<tr><th class="md-rh" style="width:24%;white-space:normal">' + esc(c.name) + '</th><td class="md-tx" style="white-space:normal;overflow-wrap:anywhere">' + c.ref(true) + (c.inText ? _t('<br><span class="md-hint" style="margin:0">本文中：') + esc(c.inText) + '</span>' : '') + '</td></tr>';
       }).join('') + '</table>' +
-      _t('<p class="md-hint" style="margin:4px 0 0">版の番号は、使った版に合わせてください（報告書の末尾にも、作ったときの版で書き出します）。SIST 02 の形の（参照 …）は、アプリを使った日に直してください。</p>') +
+      _t('<p class="md-hint" style="margin:4px 0 0">版の番号は、使った版に合わせてください（報告書の末尾にも、作ったときの版で書き出します）。SIST 02 の形の（参照 …）はアプリを使った日に直してください。</p>') +
       h(_t('作者とソースコード')) +
-      _t('<p style="margin:0">作者は奥山泰冴（Taiga Okuyama）です（© 2026 Taiga Okuyama）。このアプリのソースコードは、MIT ライセンスで GitHub に公開しています（https://github.com/OKUYAMA23/crosstab-studio）。計算の中身を確かめたり、改良したりできます。同梱している部品は、それぞれのライセンスに従います。</p>') +
+      _t('<p style="margin:0">作者は奥山泰冴（Taiga Okuyama）です（© 2026 Taiga Okuyama）。このアプリのソースコードは、MIT ライセンスで GitHub に公開しています（https://github.com/OKUYAMA23/crosstab-studio）。計算の中身を確かめたり、改良したりできます。同梱している部品はそれぞれのライセンスに従います。</p>') +
       h(_t('使っている部品')) +
       _t('<p style="margin:0">R（GPL）') + (web ? _t('、webR（配布している一式は GPL-3.0）') : _t('、httpuv・jsonlite（R のパッケージ）')) + _t('、pdf-lib・fontkit（MIT ライセンス）、HarfBuzz（MIT ライセンス）、BIZ UDPゴシック・BIZ UD明朝・Tinos（SIL Open Font License 1.1）。</p>');
   }
@@ -1227,7 +1227,7 @@
     if (seen === cur) return;
     var hello = _t('<div class="md-welcome"><div class="md-welcome-h">ようこそ</div>');
     if (!seen) {                                                     // 初めて使う人：アプリの紹介と最初の一歩
-      modal('CrossTab Studio', hello + '<div class="md-row" style="gap:6px;margin:2px 0 6px;align-items:center"><span>Language / 言語</span>' + [['ja', '日本語'], ['en', 'English']].map(function (l) { return '<button class="md-btn md-btn-sm' + (window.CTS_LANG === l[0] ? ' md-theme-on' : '') + '" data-act="setLang" data-arg="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div>' + _t('<p>アンケートの回答（CSV ファイル）を読み込むと、集計・検定・図・報告書までを作れます。データはこの端末の中だけで処理され、外部には送られません。</p><p>まずは画面の「ファイルを選ぶ」から、回答の CSV を開いてください。</p><p class="md-welcome-v">バージョン ') + esc(cur) + '</p></div>',
+      modal('CrossTab Studio', hello + '<div class="md-row" style="gap:6px;margin:2px 0 6px;align-items:center"><span>Language / 言語</span>' + [['ja', '日本語'], ['en', 'English']].map(function (l) { return '<button class="md-btn md-btn-sm' + (window.CTS_LANG === l[0] ? ' md-theme-on' : '') + '" data-act="setLang" data-arg="' + l[0] + '">' + l[1] + '</button>'; }).join('') + '</div>' + _t('<p>アンケートの回答（CSV ファイル）を読み込むと集計・検定・図・報告書までを作れます。データはこの端末の中だけで処理され、外部には送られません。</p><p>まずは画面の「ファイルを選ぶ」から、回答の CSV を開いてください。</p><p class="md-welcome-v">バージョン ') + esc(cur) + '</p></div>',
         _t('<button class="md-btn md-btn-primary" id="md_chg_ok">はじめる</button>'), 520);
       $('#md_chg_ok').onclick = function () { mark(); closeModal(); };
       var bk = $('#md_modal'); if (bk) bk.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('[data-act=setLang]')) return; mark(); });
@@ -1338,7 +1338,7 @@
         if (names.some(function (z) { return !z; })) { A.toast(_t('回の名前を入れてください。'), true); return; }
         if (names.some(function (z, i) { return names.indexOf(z) !== i; })) { A.toast(_t('回の名前が重なっています。別々の名前にしてください。'), true); return; }
         if (br.some(isNaN)) { A.toast(_t('区切りの日時を入れてください。'), true); return; }
-        if (br.some(function (b, i) { return i && b <= br[i - 1]; })) { A.toast(_t('区切りの日時は、上から古い順に並べてください。'), true); return; }
+        if (br.some(function (b, i) { return i && b <= br[i - 1]; })) { A.toast(_t('区切りの日時は上から古い順に並べてください。'), true); return; }
         var n = counts();
         if (n.some(function (z) { return !z; })) { A.toast(_t('回答が 0 件の回があります。区切りの日時を直すか、その区切りをなくしてください。'), true); return; }
         closeModal(); PD = null;
@@ -1374,8 +1374,8 @@
     if (names.some(function (z, i) { return names.indexOf(z) !== i; })) throw new Error(_t('群の名前が重なっています。別々の名前にしてください。'));
     var info = await cutValues(o.src); if (!info.x.length) throw new Error(_t('この列から数値を読み取れませんでした。'));
     var br = cutBreaks(info, o.how, o.breaks || []);
-    if (o.how === 'points' && (!br.length || br.some(function (b, i) { return !isFinite(b) || (i && b <= br[i - 1]); }))) throw new Error(_t('区切りの値は、小さい順に数字で入れてください。'));
-    if (names.length !== br.length + 1) throw new Error(_t('群の名前の数は、区切りの数より 1 つ多くしてください。'));
+    if (o.how === 'points' && (!br.length || br.some(function (b, i) { return !isFinite(b) || (i && b <= br[i - 1]); }))) throw new Error(_t('区切りの値は小さい順に数字で入れてください。'));
+    if (names.length !== br.length + 1) throw new Error(_t('群の名前の数は区切りの数より 1 つ多くしてください。'));
     var n = cutCounts(info.x, br); if (n.some(function (z) { return !z; })) throw new Error(_t('人数が 0 人の群ができます（{0}）。区切りの値を変えてください。', names.map(function (s, i) { return s + ' ' + n[i]; }).join(_t('、'))));
     var cats = names.map(function (s, i) { return { v: s, n: n[i], special: false }; }).reverse(), comp = { kind: 'cut', src: o.src, how: o.how, breaks: o.how === 'points' ? br : [], names: names }, out = col, tot = info.x.length;
     A.commit(function () {
@@ -1395,7 +1395,7 @@
     var d = modal(x ? _t('値で群に分ける（直す）') : _t('値で群に分ける'),
       '<div class="md-grid2"><label class="md-field">' + _t('もとの列') + '<select id="md_ct_src">' + cand.map(function (y) { return '<option value="' + y.col + '"' + (y.col === st.src ? ' selected' : '') + '>' + esc(y.label) + '</option>'; }).join('') + '</select></label><label class="md-field">' + _t('作る列の名前') + '<input type="text" id="md_ct_name" value="' + esc(x ? x.label : dflt()) + '"></label></div>' +
       '<div class="md-field">' + _t('分け方') + '<div class="md-row" style="gap:12px;margin-top:4px">' + [['median', _t('中央値')], ['mean', _t('平均')], ['points', _t('値を指定する')]].map(function (h) { return '<label><input type="radio" name="md_ct_how" value="' + h[0] + '"' + (st.how === h[0] ? ' checked' : '') + '> ' + h[1] + '</label>'; }).join('') + '</div></div><div id="md_ct_body" style="margin-top:8px"></div>' +
-      '<p class="md-hint" style="margin:8px 0 0">' + _t('区切りの値ちょうどの人は、上の群に入ります。群に分けると情報が減るため、もとの値のままの相関や回帰分析でも確かめてください。合格点など、決まった基準があるときは「値を指定する」を使います。') + '</p>',
+      '<p class="md-hint" style="margin:8px 0 0">' + _t('区切りの値ちょうどの人は上の群に入ります。群に分けると情報が減るため、もとの値のままの相関や回帰分析でも確かめてください。合格点など、決まった基準があるときは「値を指定する」を使います。') + '</p>',
       _t('<button class="md-btn" data-act="closeModal">やめる</button><button class="md-btn md-btn-primary" data-act="cutSave">{0}</button>', x ? _t('直す') : _t('作る')), 560);
     function draw() {
       var pts = st.how === 'points', k = pts ? Math.max(1, st.br.length) : 1; if (pts && !st.br.length) st.br = [Math.round(info.median * 100) / 100];
@@ -1428,16 +1428,16 @@
       return '<tr><td><input type="checkbox" data-scitem="' + y.col + '"' + (on ? ' checked' : '') + '></td><td style="text-align:left;white-space:normal;overflow-wrap:anywhere">' + esc(y.label) + '</td><td class="num">' + lv + '</td><td><label><input type="checkbox" data-screv="' + y.col + '"' + (rv ? ' checked' : '') + _t('> 逆転</label></td></tr>');
     }).join('');
     var d = modal(x ? _t('尺度得点を直す') : _t('尺度得点を作る'),
-      _t('<div class="md-grid2"><label class="md-field">名前<input type="text" id="md_sc_name" value="{0}"></label><div class="md-field">計算<div class="md-row" style="gap:12px;margin-top:4px"><label><input type="radio" name="md_sc_m" value="mean"{1}> 平均点</label><label><input type="radio" name="md_sc_m" value="sum"{2}> 合計点</label></div></div></div><p class="md-hint" style="margin:6px 0">尺度に含める項目に ☑ を付けます。逆の向きに聞いた項目（例：「海は好きではない」）には「逆転」を付けると、点数を反対にしてから計算します。すべての項目に答えた人だけ得点を出し、1 つでも答えていない人は欠損にします。平均点は、項目の数が違う尺度どうしでも比べやすくなります。</p><div style="max-height:46vh;overflow:auto;border:1px solid var(--t-d5e3da)"><table class="md-t0" style="width:100%;table-layout:fixed"><colgroup><col style="width:44px"><col><col style="width:64px"><col style="width:70px"></colgroup><tr><th class="md-rh">使う</th><th class="md-rh">項目</th><th class="md-rh">段階</th><th class="md-rh">向き</th></tr>', esc(name), comp.method !== 'sum' ? ' checked' : '', comp.method === 'sum' ? ' checked' : '') + rows + '</table></div>' +
+      _t('<div class="md-grid2"><label class="md-field">名前<input type="text" id="md_sc_name" value="{0}"></label><div class="md-field">計算<div class="md-row" style="gap:12px;margin-top:4px"><label><input type="radio" name="md_sc_m" value="mean"{1}> 平均点</label><label><input type="radio" name="md_sc_m" value="sum"{2}> 合計点</label></div></div></div><p class="md-hint" style="margin:6px 0">尺度に含める項目に ☑ を付けます。逆の向きに聞いた項目（例：「海は好きではない」）には「逆転」を付けると、点数を反対にしてから計算します。すべての項目に答えた人だけ得点を出し、1 つでも答えていない人は欠損にします。平均点は項目の数が違う尺度どうしでも比べやすくなります。</p><div style="max-height:46vh;overflow:auto;border:1px solid var(--t-d5e3da)"><table class="md-t0" style="width:100%;table-layout:fixed"><colgroup><col style="width:44px"><col><col style="width:64px"><col style="width:70px"></colgroup><tr><th class="md-rh">使う</th><th class="md-rh">項目</th><th class="md-rh">段階</th><th class="md-rh">向き</th></tr>', esc(name), comp.method !== 'sum' ? ' checked' : '', comp.method === 'sum' ? ' checked' : '') + rows + '</table></div>' +
       '<div id="md_sc_prev" class="md-hint" style="margin-top:8px"></div>',
       _t('<button class="md-btn" data-act="closeModal">やめる</button><button class="md-btn md-btn-primary" data-act="scoreSave" data-arg="') + (x ? x.col : '') + '">' + (x ? _t('直す') : _t('作る')) + '</button>', 640);
     function prev() {
       var items = [].map.call(d.querySelectorAll('[data-scitem]:checked'), function (e) { return A.v(+e.dataset.scitem); });
-      var el = d.querySelector('#md_sc_prev'); if (!items.length) { el.textContent = _t('項目を選ぶと、点数の付け方を表示します。'); return; }
+      var el = d.querySelector('#md_sc_prev'); if (!items.length) { el.textContent = _t('項目を選ぶと点数の付け方を表示します。'); return; }
       var y = items.find(function (z) { return z.type === 'ordinal'; }), msg = '';
       if (y) { var cs = (y.cats || []).filter(function (k) { return !k.special; }), L = cs.length; msg = _t('点数の付け方（「{0}」の例）：{1}。選択肢の並びの先頭が高い点です。逆転の項目は反対になります。', y.label, cs.map(function (k, i) { return k.v + ' = ' + (L - i); }).join(_t('、'))); }
       var ns = {}; items.forEach(function (z) { ns[z.type === 'numeric' ? _t('数値') : (z.cats || []).filter(function (k) { return !k.special; }).length + _t(' 段階')] = 1; });
-      if (Object.keys(ns).length > 1) msg += _t(' 注意：段階の数が違う項目が混ざっています（{0}）。そのまま足すと、段階の多い項目の重みが大きくなります。', Object.keys(ns).join(_t('・')));
+      if (Object.keys(ns).length > 1) msg += _t(' 注意：段階の数が違う項目が混ざっています（{0}）。そのまま足すと段階の多い項目の重みが大きくなります。', Object.keys(ns).join(_t('・')));
       el.textContent = msg + _t('（選んだ項目 {0} 個）', items.length);
     }
     d.addEventListener('change', prev); prev();
@@ -1448,7 +1448,7 @@
     ['two', _t('2 つの質問の関係や、グループの違いを調べたい'), _t('例：性別で好みが違うか、勉強時間と通学時間に関係があるか')],
     ['pair', _t('同じ人が答えた 2 つの質問を比べたい'), _t('例：事前と事後、2 つのサービスの利用頻度')],
     ['items', _t('同じ内容を測る複数の質問をまとめて扱いたい'), _t('例：「好き」を測る 4 項目（尺度）')],
-    ['model', _t('1 つの値を、複数の質問から説明・予測したい'), _t('例：勉強時間を、学年・性別・通学時間から説明する')]];
+    ['model', _t('1 つの値を複数の質問から説明・予測したい'), _t('例：勉強時間を学年・性別・通学時間から説明する')]];
   function nLev(x) { return (x.cats || []).filter(function (k) { return !k.special; }).length; }
   function tname(x) { return A.TYPE_NAMES[x.type] || x.type; }
   function guideRecs(goal, a, b, items, y, xs) {
@@ -1457,8 +1457,8 @@
     var cat = function (x) { return x && (x.type === 'nominal' || x.type === 'ordinal'); };
     if (goal === 'one') {
       if (!a) return { recs: R, msg: _t('質問を選んでください。') };
-      if (a.type === 'numeric') add('numsum', { y: a.col }, _t('数値の質問は、平均・標準偏差・中央値とヒストグラムでまとめます。'), true);
-      else if (a.type === 'time') add('timeline', { t: a.col }, _t('日時の列は、日・週・月ごとの回答数の推移でまとめます。'), true);
+      if (a.type === 'numeric') add('numsum', { y: a.col }, _t('数値の質問は平均・標準偏差・中央値とヒストグラムでまとめます。'), true);
+      else if (a.type === 'time') add('timeline', { t: a.col }, _t('日時の列は日・週・月ごとの回答数の推移でまとめます。'), true);
       else if (a.type === 'text') add('textmine', { t: a.col }, _t('自由記述は、よく出てくる語と、一緒に使われる語の組み合わせでまとめます。'), true);
       else if (cat(a) || a.type === 'multi') add('freq', { a: a.col }, _t('選択肢ごとの人数と割合を出します。'), true);
       else M.push(_t('この列は「回答なし」なので集計できません。'));
@@ -1468,7 +1468,7 @@
       var ta = a.type, tb = b.type;
       if (goal === 'pair') {
         if (ta === 'ordinal' && tb === 'ordinal') {
-          add('wsr', { x: a.col, y: b.col }, _t('同じ選択肢の段階で答える 2 つの質問を、同じ人の中で比べます。'), true);
+          add('wsr', { x: a.col, y: b.col }, _t('同じ選択肢の段階で答える 2 つの質問を同じ人の中で比べます。'), true);
           add('pairedt', { x: a.col, y: b.col }, _t('段階を得点（先頭の選択肢が高い点）とみなして、平均の差を調べます。'));
           if (nLev(a) !== nLev(b)) M.push(_t('2 つの質問の段階の数が違います（{0} と {1}）。同じ選択肢で答える質問どうしで使ってください。', nLev(a), nLev(b)));
         } else if (ta === 'numeric' && tb === 'numeric') add('pairedt', { x: a.col, y: b.col }, _t('同じ人の 2 つの値（事前と事後など）の平均の差を調べます。'), true);
@@ -1480,12 +1480,12 @@
       if (ta === 'time' || tb === 'time') { M.push(_t('日時の列は「回答日時の推移」で 1 つずつ集計してください。')); return { recs: R, msg: M.join(' ') }; }
       if (ta === 'text' || tb === 'text') {
         var t = ta === 'text' ? a : b, g = ta === 'text' ? b : a;
-        if (cat(g)) add('textmine', { t: t.col, g: g.col }, _t('自由記述の語を、もう一方の質問のグループごとに比べます。'), true); else M.push(_t('自由記述は、単一回答・順序ありの質問と組み合わせて使えます。'));
+        if (cat(g)) add('textmine', { t: t.col, g: g.col }, _t('自由記述の語をもう一方の質問のグループごとに比べます。'), true); else M.push(_t('自由記述は単一回答・順序ありの質問と組み合わせて使えます。'));
         return { recs: R, msg: M.join(' ') };
       }
       if (ta === 'multi' || tb === 'multi') {
         var mm = ta === 'multi' ? a : b, gg = ta === 'multi' ? b : a;
-        if (cat(gg)) add('multi', { m: mm.col, g: gg.col }, _t('複数回答の選択肢ごとに、選んだ人の割合をグループ別に比べます。'), true); else M.push(_t('複数回答は、単一回答・順序ありの質問をグループにして比べられます。'));
+        if (cat(gg)) add('multi', { m: mm.col, g: gg.col }, _t('複数回答の選択肢ごとに選んだ人の割合をグループ別に比べます。'), true); else M.push(_t('複数回答は単一回答・順序ありの質問をグループにして比べられます。'));
         return { recs: R, msg: M.join(' ') };
       }
       if (ta === 'numeric' && tb === 'numeric') {
@@ -1497,10 +1497,10 @@
           if (k === 2) { add('ttest', { g: oth.col, y: num.col }, _t('2 つのグループの平均の差を調べます。'), true); add('mwu', { g: oth.col, y: num.col }, _t('外れ値がある、分布が偏っているときは、順位で比べます。')); }
           else { add('anova', { g: oth.col, y: num.col }, k + _t(' つのグループの平均の差を調べ、どの組み合わせに差があるかも出します。'), true); add('kw', { g: oth.col, y: num.col }, _t('外れ値がある、分布が偏っているときは、順位で比べます。')); if (k < 2) M.push(_t('グループの選択肢が 1 つしかありません。')); }
         } else {
-          add('spearman', { x: oth.col, y: num.col }, _t('段階が上がるほど数値も大きく（小さく）なるかを、順位による相関で調べます。'), true);
+          add('spearman', { x: oth.col, y: num.col }, _t('段階が上がるほど数値も大きく（小さく）なるかを順位による相関で調べます。'), true);
           add(k === 2 ? 'ttest' : 'anova', { g: oth.col, y: num.col }, _t('段階をグループとみなして、グループごとの平均を比べます。'));
         }
-        add('numsum', { y: num.col, g: oth.col }, _t('グループごとの平均・中央値・ヒストグラムで、まず様子を見ます。'));
+        add('numsum', { y: num.col, g: oth.col }, _t('グループごとの平均・中央値・ヒストグラムでまず様子を見ます。'));
       } else {
         var oa = ta === 'ordinal', ob = tb === 'ordinal', ka = nLev(a), kb = nLev(b);
         if (oa && ob) {
@@ -1508,15 +1508,15 @@
           add('chisq', { a: a.col, b: b.col }, _t('段階の並びを使わず、答え方の組み合わせに関連があるかを調べます。'));
         } else if (oa || ob) {
           var nom = oa ? b : a, ord = oa ? a : b, kn = nLev(nom);
-          if (kn === 2) { add('mwu', { g: nom.col, y: ord.col }, _t('2 つのグループで、段階のある回答の傾向が違うかを調べます。'), true); add('trend', { b: nom.col, o: ord.col }, _t('段階が上がるほど一方の選択肢の割合が増える（減る）かを調べます。')); }
-          else add('kw', { g: nom.col, y: ord.col }, kn + _t(' つのグループで、段階のある回答の傾向が違うかを調べます。'), true);
-          add('chisq', { a: nom.col, b: ord.col }, _t('クロス集計表で、答え方の組み合わせに関連があるかを調べます。'));
+          if (kn === 2) { add('mwu', { g: nom.col, y: ord.col }, _t('2 つのグループで段階のある回答の傾向が違うかを調べます。'), true); add('trend', { b: nom.col, o: ord.col }, _t('段階が上がるほど一方の選択肢の割合が増える（減る）かを調べます。')); }
+          else add('kw', { g: nom.col, y: ord.col }, kn + _t(' つのグループで段階のある回答の傾向が違うかを調べます。'), true);
+          add('chisq', { a: nom.col, b: ord.col }, _t('クロス集計表で答え方の組み合わせに関連があるかを調べます。'));
         } else {
           add('chisq', { a: a.col, b: b.col }, _t('クロス集計表を作り、2 つの答え方に関連があるかを調べます。どのセルが多い・少ないかは残差で分かります。'), true);
           add('fisher', { a: a.col, b: b.col }, _t('人数の少ないセル（期待度数 5 未満）が多いときに使います。2×2 の表ではオッズ比も出します。'));
-          if (ka >= 3 && kb >= 3) add('ca', { a: a.col, b: b.col }, _t('選択肢の多い 2 つの質問の関係を、1 枚の図（布置図）で見ます。'));
+          if (ka >= 3 && kb >= 3) add('ca', { a: a.col, b: b.col }, _t('選択肢の多い 2 つの質問の関係を 1 枚の図（布置図）で見ます。'));
         }
-        add('strat', { a: a.col, b: b.col }, _t('3 つ目の質問（例：学年）で層に分けても関連があるかを確かめます。層の質問は、作ったあとで選びます。'));
+        add('strat', { a: a.col, b: b.col }, _t('3 つ目の質問（例：学年）で層に分けても関連があるかを確かめます。層の質問は作ったあとで選びます。'));
       }
     } else if (goal === 'items') {
       if (items.length < 2) return { recs: R, msg: _t('質問を 2 つ以上選んでください。') };
@@ -1526,19 +1526,19 @@
         R.push({ type: '_score', items: cols, why: _t('項目の平均点（合計点）を新しい列にして、t 検定や相関などで使えるようにします。'), main: false });
         add('freqmulti', { items: cols }, _t('項目ごとの回答の分布を 1 つの帯グラフに並べます。'));
         if (items.length >= 3) add('factor', { items: cols }, _t('多くの項目の背後にある共通の要因（因子）を探します。項目が多いときに使います。'));
-        if (items.length >= 3) add('cfa', { f1: cols }, _t('因子と項目の組み合わせを決めているとき（先行研究の尺度など）に、その組み合わせがデータに当てはまるかを調べます。2 つ以上の因子は、作ったあとで項目を分けます。'));
+        if (items.length >= 3) add('cfa', { f1: cols }, _t('因子と項目の組み合わせを決めているとき（先行研究の尺度など）に、その組み合わせがデータに当てはまるかを調べます。2 つ以上の因子は作ったあとで項目を分けます。'));
       } else if (items.every(function (x) { return cat(x); })) add('freqmulti', { items: cols }, _t('同じ選択肢で答える質問を並べて集計します。'));
       else M.push(_t('尺度として扱えるのは「順序あり」の質問です。「データ」で種類を確かめてください。'));
     } else if (goal === 'model') {
       if (!y) return { recs: R, msg: _t('説明したい値（目的変数）を選んでください。') };
       if (!xs.length) return { recs: R, msg: _t('説明に使う質問（説明変数）を 1 つ以上選んでください。') };
       var xc = xs.map(function (x) { return x.col; }).filter(function (c) { return c !== y.col; });
-      if (y.type === 'numeric' || y.type === 'ordinal') add('reg', { y: y.col, x: xc }, _t('数値（または段階の得点）を、複数の質問から説明します。説明変数ごとの影響の大きさ（β）と説明力（R²）を出します。'), true);
+      if (y.type === 'numeric' || y.type === 'ordinal') add('reg', { y: y.col, x: xc }, _t('数値（または段階の得点）を複数の質問から説明します。説明変数ごとの影響の大きさ（β）と説明力（R²）を出します。'), true);
       if (y.type === 'nominal' || y.type === 'ordinal' && nLev(y) === 2) {
-        add('logit', { y: y.col, x: xc }, _t('2 択の回答を、複数の質問から説明します。説明変数ごとのオッズ比を出します。'), y.type === 'nominal');
+        add('logit', { y: y.col, x: xc }, _t('2 択の回答を複数の質問から説明します。説明変数ごとのオッズ比を出します。'), y.type === 'nominal');
         if (nLev(y) > 2) M.push(_t('ロジスティック回帰の目的変数は 2 択です。作ったあとで「選択肢の設定」でまとめるか、チェックを外して 2 つにしてください。'));
       }
-      if (!R.length) M.push(_t('目的変数には、数値・順序あり・単一回答の質問を使えます。'));
+      if (!R.length) M.push(_t('目的変数には数値・順序あり・単一回答の質問を使えます。'));
     }
     return { recs: R, msg: M.join(' ') };
   }
@@ -1567,7 +1567,7 @@
         var nm = x.type === '_score' ? _t('尺度得点を作る') : (A.def(x.type) || {}).name;
         return '<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #E6EEF6"><div style="flex:1"><b>' + (x.main ? _t('おすすめ：') : '') + esc(nm) + '</b><div class="md-hint" style="margin:2px 0 0">' + esc(x.why) + '</div></div><button class="md-btn' + (x.main ? ' md-btn-primary' : '') + '" data-grec="' + i + '">' + (x.type === '_score' ? _t('作る') : _t('この解析を作る')) + '</button></div>';
       }).join('');
-      d.querySelector('#md_g_rec').innerHTML = h || _t('<p class="md-hint">質問を選ぶと、合う解析をここに挙げます。</p>');
+      d.querySelector('#md_g_rec').innerHTML = h || _t('<p class="md-hint">質問を選ぶと合う解析をここに挙げます。</p>');
     }
     d.addEventListener('change', function (e) { if (e.target.name === 'md_g_goal') drawQ(); else drawR(); });
     d.addEventListener('click', function (e) {

@@ -95,7 +95,7 @@ an_numsum <- function(df, req) {
 register("numsum", tr_("数値の要約とヒストグラム"), tr_("集計"), tr_("数字で答える質問（年齢・時間・回数など）の平均・標準偏差・中央値と度数分布を出し、ヒストグラムで示します。グループ別にも比べられます。"),
          list(S("y", tr_("数値の質問"), c("numeric", "ordinal"), tr_("例：年齢、1 日の勉強時間")), S("g", tr_("グループ（任意）"), cat_types, tr_("選ぶとグループ別に要約します"), TRUE, optional = TRUE)),
          list(O_select("bins", tr_("ヒストグラムの区切り方"), list(auto = tr_("自動（整数で範囲が狭ければ値ごと）"), sturges = tr_("スタージェスの公式"), fd = tr_("フリードマン＝ダイアコニスの方法"), int = tr_("値（整数）ごと")), "auto",
-                       tr_("棒の数の決め方です。データが多いときは、フリードマン＝ダイアコニスの方法のほうが細かく区切ります。"))),
+                       tr_("棒の数の決め方です。データが多いときはフリードマン＝ダイアコニスの方法のほうが細かく区切ります。"))),
          an_numsum)
 
 # ---------------------------------------------------------------- 平均の比較の準備（グループ × 数値）
@@ -136,14 +136,14 @@ an_ttest <- function(df, req) {
   res$report <- paste0(trf("%sの 2 群で%sの平均を比較した（%s）。", q(ms$sg$label), q(ms$sy$label), grp_txt(ms)),
                        trf("%sの結果、平均の差は%s（%s、平均の差 %s、95%% CI %s）。", lc_(nm), if (sig) tr_("統計的に有意であった") else tr_("統計的に有意ではなかった"), st, fmt_num(mean(x1) - mean(x2)), fmt_ci(ci)),
                        if (sig) trf("%sのほうが%sより平均が高く、効果量は%s大きさであった。", gq(hi), gq(lo), sz_w) else "", score_note(ms$sy), clean_note(df, ms$sy))
-  res$notes <- c(if (!eqv) tr_("ウェルチの t 検定は、2 群の分散が等しいことを仮定しない t 検定です。分散が等しいと仮定するときは、オプションでスチューデントの t 検定に切り替えられます。") else NULL,
+  res$notes <- c(if (!eqv) tr_("ウェルチの t 検定は 2 群の分散が等しいことを仮定しない t 検定です。分散が等しいと仮定するときはオプションでスチューデントの t 検定に切り替えられます。") else NULL,
                  tr_("効果量 g は平均の差を併合標準偏差で割り、小標本の補正をした値です（|g| が 0.2：小、0.5：中、0.8：大 が目安）。"),
-                 if (identical(ms$sy$type, "ordinal")) tr_("段階で答える回答の得点を平均しています。選択肢の間隔が等しいと見なせないときは、マン・ホイットニーの U 検定が適しています。") else NULL)
+                 if (identical(ms$sy$type, "ordinal")) tr_("段階で答える回答の得点を平均しています。選択肢の間隔が等しいと見なせないときはマン・ホイットニーの U 検定が適しています。") else NULL)
   finish(res, alpha)
 }
-register("ttest", tr_("t 検定（2 群の平均の比較）"), tr_("平均の比較"), tr_("2 つのグループで、数値（または段階の得点）の平均に差があるかを調べます。効果量と平均の差の信頼区間も出します。"),
+register("ttest", tr_("t 検定（2 群の平均の比較）"), tr_("平均の比較"), tr_("2 つのグループで数値（または段階の得点）の平均に差があるかを調べます。効果量と平均の差の信頼区間も出します。"),
          list(S("g", tr_("グループ（2 群）"), cat_types, tr_("例：性別"), TRUE), S("y", tr_("比べる値"), num_types, tr_("数値、または段階で答える質問"), TRUE)),
-         list(O_check("student", tr_("分散が等しいと仮定する（スチューデントの t 検定）"), FALSE, tr_("通常は、分散が等しいことを仮定しないウェルチの t 検定（既定）を使います。"))), an_ttest)
+         list(O_check("student", tr_("分散が等しいと仮定する（スチューデントの t 検定）"), FALSE, tr_("通常は分散が等しいことを仮定しないウェルチの t 検定（既定）を使います。"))), an_ttest)
 
 # ---------------------------------------------------------------- 一元配置分散分析（3 群以上）
 games_howell <- function(y, g) {
@@ -188,14 +188,14 @@ an_anova <- function(df, req) {
                                        trf("%sによる多重比較では、%s", if (eqv) tr_("テューキーの方法") else tr_("ゲームス・ハウエルの方法"),
                                            if (length(sigp)) trf("%sの間に有意な差が認められた。", paste(sigp, collapse = tr_("、"))) else tr_("どの組み合わせにも有意な差は認められなかった。"))) else "",
                        score_note(ms$sy), clean_note(df, ms$sy))
-  res$notes <- c(if (!eqv) tr_("ウェルチの一元配置分散分析は、群の分散が等しいことを仮定しません。多重比較も分散の違いを考えるゲームス・ハウエルの方法で行います。") else tr_("分散が等しいと仮定する一元配置分散分析と、テューキーの方法による多重比較です。"),
+  res$notes <- c(if (!eqv) tr_("ウェルチの一元配置分散分析は群の分散が等しいことを仮定しません。多重比較も分散の違いを考えるゲームス・ハウエルの方法で行います。") else tr_("分散が等しいと仮定する一元配置分散分析とテューキーの方法による多重比較です。"),
                  tr_("η²（イータ二乗）は群の違いで説明される分散の割合です（0.01：小、0.06：中、0.14：大 が目安）。"),
-                 if (identical(ms$sy$type, "ordinal")) tr_("段階で答える回答の得点を平均しています。選択肢の間隔が等しいと見なせないときは、クラスカル・ウォリス検定が適しています。") else NULL)
+                 if (identical(ms$sy$type, "ordinal")) tr_("段階で答える回答の得点を平均しています。選択肢の間隔が等しいと見なせないときはクラスカル・ウォリス検定が適しています。") else NULL)
   finish(res, alpha)
 }
 register("anova", tr_("一元配置分散分析（3 群以上の平均の比較）"), tr_("平均の比較"), tr_("3 つ以上のグループで、数値（または段階の得点）の平均に差があるかを調べ、どの組み合わせに差があるかも出します。"),
          list(S("g", tr_("グループ（3 群以上）"), cat_types, tr_("例：学年"), TRUE), S("y", tr_("比べる値"), num_types, tr_("数値、または段階で答える質問"), TRUE)),
-         list(O_check("classic", tr_("分散が等しいと仮定する（通常の分散分析とテューキーの方法）"), FALSE, tr_("通常は、分散が等しいことを仮定しないウェルチの方法（既定）を使います。"))), an_anova)
+         list(O_check("classic", tr_("分散が等しいと仮定する（通常の分散分析とテューキーの方法）"), FALSE, tr_("通常は分散が等しいことを仮定しないウェルチの方法（既定）を使います。"))), an_anova)
 
 # ---------------------------------------------------------------- 対応のある t 検定
 an_pairedt <- function(df, req) {
@@ -219,7 +219,7 @@ an_pairedt <- function(df, req) {
                        trf("対応のある t 検定の結果、平均の差は%s（%s、平均の差 %s、95%% CI %s）。", if (sig) tr_("統計的に有意であった") else tr_("統計的に有意ではなかった"), st, fmt_num(mean(d)), fmt_ci(ci)),
                        if (sig) trf("%sのほうが平均が高かった。", if (mean(d) > 0) q(sx$label) else q(sy$label)) else "", score_note(sx), score_note(sy))
   res$notes <- c(tr_("同じ人が答えた 2 つの値の差の平均が 0 と異なるかを調べます。効果量 dz は差の平均を差の標準偏差で割った値です。"),
-                 if (identical(sx$type, "ordinal") || identical(sy$type, "ordinal")) tr_("段階の得点を平均しています。間隔が等しいと見なせないときは、ウィルコクソンの符号付順位検定が適しています。") else NULL)
+                 if (identical(sx$type, "ordinal") || identical(sy$type, "ordinal")) tr_("段階の得点を平均しています。間隔が等しいと見なせないときはウィルコクソンの符号付順位検定が適しています。") else NULL)
   res$chk <- chk
   finish(res, alpha)
 }
@@ -230,7 +230,7 @@ register("pairedt", tr_("対応のある t 検定"), tr_("平均の比較"), tr_
 an_pearson <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE); sx <- req$slots$x; sy <- req$slots$y
   x <- slot_score(df, sx); y <- slot_score(df, sy); ok <- !is.na(x) & !is.na(y); x <- x[ok]; y <- y[ok]; n <- length(x)
-  if (n < 4) stop_user(tr_("相関を求めるには、両方に答えた人が 4 人以上必要です（現在 "), n, tr_(" 人）。"))
+  if (n < 4) stop_user(tr_("相関を求めるには両方に答えた人が 4 人以上必要です（現在 "), n, tr_(" 人）。"))
   if (stats::sd(x) == 0 || stats::sd(y) == 0) stop_user(tr_("どちらかの回答がすべて同じ値のため、相関を求められません。"))
   ct <- stats::cor.test(x, y, method = "pearson"); r <- unname(ct$estimate); ci <- unname(ct$conf.int)
   fit <- stats::lm(y ~ x); b <- unname(stats::coef(fit))
@@ -240,8 +240,8 @@ an_pearson <- function(df, req) {
   xs <- seq(min(x), max(x), length.out = 41); cb <- stats::predict(fit, data.frame(x = xs), interval = "confidence")
   res$fig <- list(type = "scatter", x = A(x), y = A(y), xTitle = vlab(sx), yTitle = vlab(sy), fit = A(b), band = list(x = A(xs), lo = A(unname(cb[, 2])), hi = A(unname(cb[, 3]))))
   res$grids <- list(list(kind = "grid", title = tr_("相関と回帰直線"), corner = "", rows = A(paste0(sx$label, tr_(" と "), sy$label)), cols = A(c("n", "r", tr_("95% 信頼区間の下限"), tr_("上限"), "p", tr_("切片"), tr_("傾き"))),
-                         fmt = A(c("int", "num2", "num2", "num2", "p", "num2", "num2")), cells = mat(matrix(c(n, r, ci, res$p, b), nrow = 1)),
-                         note = paste0(tr_("回帰直線は "), sy$label, " = ", fmt_num(b[1]), " + ", fmt_num(b[2]), " × ", sx$label, tr_("。"))))
+                         fmt = A(c("int", "num2", "num2", "num2", "p", "num2", "num3")), cells = mat(matrix(c(n, r, ci, res$p, b), nrow = 1)),
+                         note = paste0(tr_("回帰直線は "), sy$label, " = ", fmt_num(b[1]), if (b[2] < 0) " − " else " + ", fmt_coef(abs(b[2])), " × ", sx$label, tr_("。"))))
   a <- abs(r); strength <- if (a < 0.2) tr_("ごく弱い") else if (a < 0.4) tr_("弱い") else if (a < 0.7) tr_("中程度の") else tr_("強い")
   st <- paste0("r = ", fmt_num(r), ", 95% CI ", fmt_ci(ci), ", ", fmt_p(res$p, lead0), ", n = ", n)
   res$headline <- list(hl("r", fmt_num(r)), hl("p", fmt_p(res$p, lead0, FALSE)), hl("n", as.character(n)))
@@ -310,7 +310,7 @@ an_alpha <- function(df, req) {
                        else if (length(unique(lapply(sm$pts, unname))) == 1) trf("得点は、選択肢に次の点を付けた（%s）。", points_text(sm$it$lev, sm$pts[[1]]))
                        else trf("得点は、項目ごとに次の点を付けた（%s）。", paste(paste0(colnames(X), tr_("："), vapply(sm$pts, function(p) points_text(sm$it$lev, p), "")), collapse = tr_("；"))))
   res$notes <- c(tr_("α の目安は 0.7 以上（0.8 以上なら高い）とされることが多いですが、項目数が多いほど高くなりやすい点に注意してください。"),
-                 if (is.na(om)) tr_("ω 係数は、項目が 3 つ以上のときに計算します。") else tr_("ω 係数は、1 因子の因子分析（最尤法）の負荷量から求めた値です（項目ごとに負荷量の大きさが違ってもよい点で、α より前提が緩い）。"),
+                 if (is.na(om)) tr_("ω 係数は項目が 3 つ以上のときに計算します。") else tr_("ω 係数は、1 因子の因子分析（最尤法）の負荷量から求めた値です（項目ごとに負荷量の大きさが違ってもよい点で、α より前提が緩い）。"),
                  tr_("逆の向きの項目（逆転項目）は、作業ウィンドウの「逆転項目」で指定すると、得点を反転して計算します。"))
   # α が負：多くは逆転項目の指定漏れ（項目間の相関が負）
   if (a < 0) {
@@ -344,7 +344,7 @@ an_factor <- function(df, req) {
   res$grids <- list(list(kind = "grid", title = tr_("因子負荷量"), corner = tr_("項目"), rows = A(rownames(L)), cols = A(c(fn, tr_("共通性"))), fmt = A(rep("num2", nf + 1)), cells = mat(cbind(L, h2)),
                          mark = lapply(seq_len(p), function(i) A(c(abs(L[i, ]) >= 0.4, FALSE))), note = tr_("絶対値が 0.40 以上の負荷量を太字にした。項目は最も大きく負荷する因子ごとに並べた。")),
                     list(kind = "grid", title = tr_("相関行列の固有値"), corner = "", rows = A(paste0(seq_len(min(p, 10)))), cols = A(c(tr_("固有値"), tr_("累積寄与率 (%)"))), fmt = A(c("num2", "num1")),
-                         cells = mat(cbind(ev[seq_len(min(p, 10))], 100 * cumsum(ev)[seq_len(min(p, 10))] / p)), note = tr_("固有値が 1 を超える数（カイザー基準）を、因子の数の目安とした（「自動」のとき）。")))
+                         cells = mat(cbind(ev[seq_len(min(p, 10))], 100 * cumsum(ev)[seq_len(min(p, 10))] / p)), note = tr_("固有値が 1 を超える数（カイザー基準）を因子の数の目安とした（「自動」のとき）。")))
   if (nf > 1 && rot == "promax" && !is.null(fa$rotmat)) {
     # 因子間相関：回転前の負荷量 L0 と回転後の負荷量 L から、L0 L0' = L Φ L' を解いて求める
     #   （factanal の rotmat は、返す負荷量と向きがそろっていないことがあるため使わない）
@@ -375,22 +375,22 @@ an_factor <- function(df, req) {
   hey <- rownames(L)[h2 >= 0.99]
   heyNote <- if (length(hey)) trf("共通性が 1 に近い項目（%s）があります。推定が不安定になっている（ヘイウッドケース）可能性が高く、その項目の負荷量は信頼できません。因子の数を減らすか、その項目を除いて計算し直してください。", paste(hey, collapse = tr_("、"))) else NULL
   if (length(hey)) res$report <- paste0(res$report, trf("ただし、%sの共通性が 1 に近く（ヘイウッドケース）、解は不安定である可能性がある。", paste(hey, collapse = tr_("、"))))
-  res$notes <- c(heyNote, tr_("段階の得点のピアソン相関行列から、最尤法で因子を求めています。因子の数は、固有値・解釈のしやすさ・先行研究を合わせて決めてください。"),
-                 tr_("因子に名前を付けるときは、高く負荷した項目の内容を読んで判断します。尺度として使う項目が決まったら、クロンバックの α で信頼性を確かめてください。"))
+  res$notes <- c(heyNote, tr_("段階の得点のピアソン相関行列から、最尤法で因子を求めています。因子の数は固有値・解釈のしやすさ・先行研究を合わせて決めてください。"),
+                 tr_("因子に名前を付けるときは高く負荷した項目の内容を読んで判断します。尺度として使う項目が決まったら、クロンバックの α で信頼性を確かめてください。"))
   finish(res, alpha)
 }
 register("factor", tr_("探索的因子分析"), tr_("尺度・多変量"), tr_("多くの段階の質問の背後にある共通の要因（因子）を探します。質問紙の尺度づくりに使います。"),
          list(S("items", tr_("分析する項目（同じ選択肢）"), "ordinal", tr_("例：海への関心の項目すべて"), FALSE, TRUE)),
          list(O_select("nf", tr_("因子の数"), list(auto = tr_("自動（固有値が 1 を超える数）"), "1" = "1", "2" = "2", "3" = "3", "4" = "4", "5" = "5", "6" = "6", "7" = "7", "8" = "8"), "auto"),
               O_select("rotation", tr_("回転"), list(promax = tr_("プロマックス（因子間の相関を認める）"), varimax = tr_("バリマックス（因子を独立とする）")), "promax",
-                       tr_("心理・教育の尺度では、因子どうしに相関があると考えるプロマックス回転がよく使われます。"))), an_factor)
+                       tr_("心理・教育の尺度では因子どうしに相関があると考えるプロマックス回転がよく使われます。"))), an_factor)
 
 # ---------------------------------------------------------------- コレスポンデンス分析
 an_ca <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); sa <- req$slots$a; sb <- req$slots$b
   a <- slot_factor(df, sa); b <- slot_factor(df, sb); ok <- !is.na(a) & !is.na(b)
   N <- table(droplevels(a[ok]), droplevels(b[ok])); N <- N[rowSums(N) > 0, colSums(N) > 0, drop = FALSE]
-  if (nrow(N) < 3 || ncol(N) < 3) stop_user(tr_("コレスポンデンス分析には、行・列とも 3 つ以上の選択肢が必要です（現在 "), nrow(N), " × ", ncol(N), tr_("）。"))
+  if (nrow(N) < 3 || ncol(N) < 3) stop_user(tr_("コレスポンデンス分析には行・列とも 3 つ以上の選択肢が必要です（現在 "), nrow(N), " × ", ncol(N), tr_("）。"))
   n <- sum(N); P <- N / n; r <- rowSums(P); cc <- colSums(P)
   Sm <- diag(1 / sqrt(r)) %*% (P - r %o% cc) %*% diag(1 / sqrt(cc))
   sv <- svd(Sm); K <- min(nrow(N), ncol(N)) - 1; d <- sv$d[seq_len(K)]; inert <- d^2; share <- inert / sum(inert)
@@ -530,7 +530,7 @@ an_textmine <- function(df, req) {
       res$grids <- c(res$grids, list(list(kind = "grid", title = tr_("群ごとの語の使用割合 (%)"), corner = tr_("語"), rows = A(w),
                                           cols = A(c(paste0(L, tr_("（n = "), ng, tr_("）")), tr_("補正後の p"))), fmt = A(c(rep("pct", length(L)), "p")), cells = mat(cbind(pr, pa)),
                                           mark = lapply(seq_along(w), function(i) A(c(if (!is.na(pa[i]) && pa[i] < alpha) pr[i, ] == max(pr[i, ]) else rep(FALSE, length(L)), FALSE))),
-                                          note = tr_("語ごとに、使った回答の割合を群で比べた（カイ二乗検定。p は語の数でホルム法により補正）。有意な語は、割合が最も高い群を太字にした。"))))
+                                          note = tr_("語ごとに使った回答の割合を群で比べた（カイ二乗検定。p は語の数でホルム法により補正）。有意な語は割合が最も高い群を太字にした。"))))
       sigw <- which(!is.na(pa) & pa < alpha)
       txt <- paste0(txt, trf("%sで比べると、%s", q(sg$label), if (length(sigw)) trf("%sで多く使われていた（ホルム法で補正した p < %s）。", paste(trf("%sは%s", q(w[sigw]), L[apply(pr[sigw, , drop = FALSE], 1, which.max)]), collapse = tr_("、")), alpha)
                                                          else tr_("群の間で使用の割合に有意な差のある語はなかった。")))
@@ -663,7 +663,7 @@ an_cfa <- function(df, req) {
   res$chk <- list(chi = chi, cfi = cfi, rmsea = rmsea, srmr = srmr, std = std)
   finish(res, alpha)
 }
-register("cfa", tr_("確認的因子分析"), tr_("尺度・多変量"), tr_("あらかじめ決めた「因子と項目の組み合わせ」が、データに当てはまっているかを調べます。当てはまりの指標（CFI・RMSEA など）と因子負荷量、因子ごとの信頼性を出します。"),
+register("cfa", tr_("確認的因子分析"), tr_("尺度・多変量"), tr_("あらかじめ決めた「因子と項目の組み合わせ」がデータに当てはまっているかを調べます。当てはまりの指標（CFI・RMSEA など）と因子負荷量、因子ごとの信頼性を出します。"),
          list(S("f1", tr_("因子 1 の項目"), "ordinal", tr_("例：「海が好き」を測る項目"), FALSE, TRUE), S("f2", tr_("因子 2 の項目"), "ordinal", tr_("2 因子以上のときに選ぶ"), FALSE, TRUE, TRUE),
               S("f3", tr_("因子 3 の項目"), "ordinal", "", FALSE, TRUE, TRUE), S("f4", tr_("因子 4 の項目"), "ordinal", "", FALSE, TRUE, TRUE), S("f5", tr_("因子 5 の項目"), "ordinal", "", FALSE, TRUE, TRUE), S("f6", tr_("因子 6 の項目"), "ordinal", "", FALSE, TRUE, TRUE), S("f7", tr_("因子 7 の項目"), "ordinal", "", FALSE, TRUE, TRUE), S("f8", tr_("因子 8 の項目"), "ordinal", "", FALSE, TRUE, TRUE)),
          list(), an_cfa)
@@ -726,7 +726,7 @@ reg_rankcheck <- function(fit, X) {
 an_reg <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE); sy <- req$slots$y
   rc <- reg_common(df, req, as.numeric(slot_score(df, sy))); X <- rc$X; y <- rc$y; n <- rc$n; k <- rc$k
-  if (length(unique(y)) < 2) stop_user(tr_("目的変数の値がすべて同じなので、回帰分析ができません。"))
+  if (length(unique(y)) < 2) stop_user(tr_("目的変数の値がすべて同じなので回帰分析ができません。"))
   fit <- stats::lm(y ~ X); reg_rankcheck(fit, X); sm <- summary(fit); co <- sm$coefficients; ci <- stats::confint(fit)
   fs <- sm$fstatistic; pF <- stats::pf(fs[1], fs[2], fs[3], lower.tail = FALSE)
   sdx <- apply(X, 2, stats::sd); sdy <- stats::sd(y); beta <- co[-1, 1] * sdx / sdy; bci <- ci[-1, , drop = FALSE] * sdx / sdy; vif <- reg_vif(X)
@@ -754,7 +754,7 @@ an_reg <- function(df, req) {
                        else tr_("統計的に有意な説明変数はなかった。"))
   finish(res, alpha)
 }
-register("reg", tr_("重回帰分析"), tr_("回帰分析"), tr_("数値（または段階の得点）を、複数の質問から説明・予測します。説明変数ごとの影響の大きさ（標準化係数 β）と、モデル全体の説明力（R²）を出します。"),
+register("reg", tr_("重回帰分析"), tr_("回帰分析"), tr_("数値（または段階の得点）を複数の質問から説明・予測します。説明変数ごとの影響の大きさ（標準化係数 β）とモデル全体の説明力（R²）を出します。"),
          list(S("y", tr_("目的変数（説明したい値）"), c("numeric", "ordinal"), tr_("例：勉強時間、満足度")), S("x", tr_("説明変数（複数選べます）"), c("numeric", "ordinal", "nominal"), tr_("例：学年、性別、通学時間"), many = TRUE)),
          list(), an_reg)
 
@@ -795,7 +795,7 @@ an_logit <- function(df, req) {
                        else tr_("統計的に有意な説明変数はなかった。"))
   finish(res, alpha)
 }
-register("logit", tr_("ロジスティック回帰分析"), tr_("回帰分析"), tr_("2 択の回答（例：部活動に入っているか）を、複数の質問から説明・予測します。説明変数ごとのオッズ比を出します。"),
+register("logit", tr_("ロジスティック回帰分析"), tr_("回帰分析"), tr_("2 択の回答（例：部活動に入っているか）を複数の質問から説明・予測します。説明変数ごとのオッズ比を出します。"),
          list(S("y", tr_("目的変数（2 択の回答）"), cat_types, tr_("例：はい・いいえ。先頭の選択肢になる確率を予測します")), S("x", tr_("説明変数（複数選べます）"), c("numeric", "ordinal", "nominal"), tr_("例：学年、性別、通学時間"), many = TRUE)),
          list(), an_logit)
 
@@ -839,9 +839,9 @@ an_table1 <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE); vs <- req$slots$items$vars; sg <- req$slots$g
   g <- if (is.null(sg)) NULL else slot_factor(df, sg); N0 <- nrow(df); dropg <- 0L
   if (!is.null(g)) {
-    if (any(vapply(vs, function(v) identical(as.integer(v$col), as.integer(sg$col)), TRUE))) stop_user(tr_("グループにした設問が、表に載せる設問にも入っています。どちらかから外してください。"))
+    if (any(vapply(vs, function(v) identical(as.integer(v$col), as.integer(sg$col)), TRUE))) stop_user(tr_("グループにした設問が表に載せる設問にも入っています。どちらかから外してください。"))
     ok <- !is.na(g); dropg <- sum(!ok); df <- df[ok, , drop = FALSE]; g <- droplevels(g[ok])
-    if (nlevels(g) < 2) stop_user(tr_("比較するには、"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
+    if (nlevels(g) < 2) stop_user(tr_("比較するには"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
   }
   tested <- !is.null(g) && isTRUE(opt(req, "test", TRUE)); showNA <- isTRUE(opt(req, "missing", TRUE))
   sets <- c(list(rep(TRUE, nrow(df))), if (!is.null(g)) lapply(levels(g), function(l) g == l)); ns <- vapply(sets, sum, 0)
@@ -876,7 +876,7 @@ an_table1 <- function(df, req) {
     sgn <- which(!is.na(pa) & pa < alpha); mark <- lapply(seq_along(rows), function(i) A(c(rep(FALSE, length(heads) + 1L), i %in% vrow[sgn], FALSE)))
   }
   note <- c(if (hasCat || hasMulti) tr_("選択肢の行は人数（%）。割合の分母は、その設問に答えた人数。"), if (hasMulti) tr_("複数回答は、合計が 100% を超えることがある。検定はしていない。"),
-            if (tested) tr_("補正後の p は、この表の検定の数でホルム法により補正した値。太字は補正後も有意な設問。"))
+            if (tested) tr_("補正後の p はこの表の検定の数でホルム法により補正した値。太字は補正後も有意な設問。"))
   res <- list(test = tr_("回答者の属性の表"), n = n_info(N0, nrow(df)), grids = list(list(kind = "grid", title = tr_("回答者の属性"), corner = "", rows = A(rows), cols = A(cols), fmt = A(fm), cells = cells, sub = A(sub), mark = mark, note = paste(note, collapse = ""))))
   res$headline <- c(list(hl(tr_("設問"), as.character(length(vs))), hl("n", as.character(nrow(df)))), if (tested) list(hl(tr_("補正後も有意"), paste0(length(sgn), " / ", sum(!is.na(p))))))
   res$row <- list(stat = "", effect = "")
@@ -886,7 +886,7 @@ an_table1 <- function(df, req) {
     if (tested && any(!is.na(p))) paste0(trf("群の違いは%sで調べ、p 値をホルム法で補正した。", paste(unique(vapply(tests[!is.na(p)], function(t) t$test, "")), collapse = tr_("・"))),
       if (length(sgn)) trf("%sで群の間に有意な差が認められた。", paste0(q(labs[sgn]), tr_("（補正後 "), vapply(pa[sgn], fmt_p, "", lead0 = lead0), tr_("）"), collapse = tr_("、"))) else tr_("いずれの設問でも群の間に有意な差は認められなかった。")) else "")
   res$notes <- c(tr_("論文の「表 1」にあたる、回答者の特徴をまとめた表です。"), if (dropg > 0) trf("%sに回答のない %d 人は、この表から除いています。", q(sg$label), dropg),
-    if (tested) tr_("検定は、単一回答はカイ二乗検定（期待度数 5 未満のセルがあればフィッシャーの正確確率検定）、順序のある回答は順位の検定、数値はウェルチの検定です。結論に使う比較は、設問ごとの解析で図と効果量も確かめてください。"))
+    if (tested) tr_("検定は、単一回答はカイ二乗検定（期待度数 5 未満のセルがあればフィッシャーの正確確率検定）、順序のある回答は順位の検定、数値はウェルチの検定です。結論に使う比較は設問ごとの解析で図と効果量も確かめてください。"))
   res$chk <- if (tested) list(p = p, pa = pa) else NULL
   finish(res, alpha)
 }
@@ -898,9 +898,9 @@ register("table1", tr_("回答者の属性の表"), tr_("集計"), tr_("性別�
 # ---------------------------------------------------------------- 多くの項目の群比較の表
 an_comptab <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE); vs <- req$slots$items$vars; sg <- req$slots$g; how <- opt(req, "how", "auto")
-  if (any(vapply(vs, function(v) identical(as.integer(v$col), as.integer(sg$col)), TRUE))) stop_user(tr_("グループにした設問が、比べる項目にも入っています。どちらかから外してください。"))
+  if (any(vapply(vs, function(v) identical(as.integer(v$col), as.integer(sg$col)), TRUE))) stop_user(tr_("グループにした設問が比べる項目にも入っています。どちらかから外してください。"))
   g <- slot_factor(df, sg); g <- droplevels(g); L <- levels(g); N0 <- nrow(df)
-  if (nlevels(g) < 2) stop_user(tr_("比較するには、"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
+  if (nlevels(g) < 2) stop_user(tr_("比較するには"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
   labs <- vapply(vs, function(v) v$label, ""); Y <- lapply(vs, function(v) slot_score(df, v)); kinds <- vapply(vs, function(v) if (how == "auto") { if (identical(v$type, "numeric")) "mean" else "rank" } else how, "")
   stat <- lapply(Y, function(y) t(vapply(L, function(l) { z <- y[!is.na(y) & !is.na(g) & g == l]; c(length(z), if (length(z)) mean(z) else NA, if (length(z) > 1) stats::sd(z) else NA) }, numeric(3))))
   te <- lapply(seq_along(vs), function(i) group_test(Y[[i]], g, kinds[i])); p <- vapply(te, function(t) as.numeric(t$p), 0); pa <- stats::p.adjust(p, "holm")
@@ -911,7 +911,7 @@ an_comptab <- function(df, req) {
   res <- list(test = tr_("多くの項目の群比較の表"), p = if (all(is.na(pa))) NULL else min(pa, na.rm = TRUE), n = n_info(N0, sum(!is.na(g) & Reduce(`|`, lapply(Y, function(y) !is.na(y))))))
   res$grids <- list(list(kind = "grid", title = trf("%sによる比較", sg$label), corner = tr_("項目"), rows = A(labs), cols = A(c(paste0("n（", paste(L, collapse = " / "), "）"), paste0(L, tr_(" 平均（標準偏差）")), tr_("統計量"), "p", tr_("補正後の p"), tr_("効果量"))),
     fmt = A(c("cell", rep("cell", length(L)), "cell", "p", "p", "cell")), cells = cells, mark = lapply(seq_along(vs), function(i) A(c(rep(FALSE, length(L) + 3), i %in% sgn, FALSE))),
-    note = paste0(tr_("補正後の p は、この表の検定の数でホルム法により補正した値。太字は補正後も有意な項目。"), if (length(ptsn)) trf("得点は %s。", paste(utils::head(ptsn, 3), collapse = tr_("；"))) else "", if (length(bad)) trf("%sは検定していない（%s）。", paste(q(labs[bad]), collapse = tr_("、")), paste(unique(vapply(te[bad], function(t) t$why, "")), collapse = tr_("、"))) else "")))
+    note = paste0(tr_("補正後の p はこの表の検定の数でホルム法により補正した値。太字は補正後も有意な項目。"), if (length(ptsn)) trf("得点は %s。", paste(utils::head(ptsn, 3), collapse = tr_("；"))) else "", if (length(bad)) trf("%sは検定していない（%s）。", paste(q(labs[bad]), collapse = tr_("、")), paste(unique(vapply(te[bad], function(t) t$why, "")), collapse = tr_("、"))) else "")))
   # 図：単位と段階がそろっている項目だけ、群ごとの平均を並べる
   sc <- vapply(vs, function(v) if (identical(v$type, "numeric")) "num" else paste(sort(unique(lev_points(v, unique(slot_labels(v))))), collapse = ","), "")
   if (length(unique(sc)) == 1 && !anyNA(unlist(lapply(stat, function(s) s[, 2]))) && (sc[1] != "num" || isTRUE(opt(req, "unit", FALSE)))) {
@@ -924,15 +924,15 @@ an_comptab <- function(df, req) {
   res$report <- paste0(trf("%d 項目について、%sの群別（%s）に回答を比べた。", length(vs), q(sg$label), paste(L, collapse = tr_("・"))),
     if (length(used)) trf("%sを項目ごとに行い、p 値をホルム法で補正した。", paste(used, collapse = tr_("・"))) else "",
     if (length(sgn)) paste0(trf("その結果、%sで群の間に有意な差が認められた。", paste0(q(labs[sgn]), tr_("（"), vapply(sgn, function(i) paste0(paste0(L, " M = ", fmt_num(stat[[i]][, 2]), collapse = tr_("、")), tr_("、"), te[[i]]$stat, tr_("、補正後 "), fmt_p(pa[i], lead0), tr_("、"), te[[i]]$eff), ""), tr_("）"), collapse = tr_("、")))) else tr_("その結果、いずれの項目でも群の間に有意な差は認められなかった。"))
-  res$notes <- c(tr_("検定を項目の数だけ繰り返すため、結論には補正後の p を使ってください。"), if (nlevels(g) > 2) tr_("3 群以上では、どの群の間に差があるかはこの表では分かりません。気になる項目を、分散分析またはクラスカル・ウォリス検定で個別に調べてください。"),
-    if (any(kinds == "rank")) tr_("順位の検定を使った項目も、分布の目安として平均と標準偏差を示しています。"), if (is.null(res$fig)) tr_("単位や段階の違う項目が混ざっているため、平均の図は作っていません。同じ単位の数値だけのときは、オプションで図を出せます。"))
+  res$notes <- c(tr_("検定を項目の数だけ繰り返すため、結論には補正後の p を使ってください。"), if (nlevels(g) > 2) tr_("3 群以上では、どの群の間に差があるかはこの表では分かりません。気になる項目を分散分析またはクラスカル・ウォリス検定で個別に調べてください。"),
+    if (any(kinds == "rank")) tr_("順位の検定を使った項目も分布の目安として平均と標準偏差を示しています。"), if (is.null(res$fig)) tr_("単位や段階の違う項目が混ざっているため、平均の図は作っていません。同じ単位の数値だけのときはオプションで図を出せます。"))
   res$chk <- list(p = p, pa = pa, m = lapply(stat, function(s) s[, 2]))
   finish(res, alpha)
 }
 register("comptab", tr_("多くの項目の群比較の表"), tr_("平均の比較"), tr_("複数の項目や尺度得点について、群ごとの平均・標準偏差と検定の結果を 1 枚の表にまとめます。p 値は項目の数で補正します。"),
          list(S("items", tr_("比べる項目"), num_types, tr_("例：満足度の各項目、尺度得点"), many = TRUE), S("g", tr_("グループ"), cat_types, tr_("例：性別、学年"), TRUE)),
          list(O_select("how", tr_("検定の方法"), list(auto = tr_("自動（数値は平均、順序のある回答は順位）"), mean = tr_("平均の検定（ウェルチの t 検定・分散分析）"), rank = tr_("順位の検定（U 検定・クラスカル・ウォリス検定）")), "auto", tr_("段階が 5 つ以上で、間隔が等しいとみなせるときは、平均の検定も使われます。")),
-              O_check("unit", tr_("数値の項目の単位がそろっているので、平均の図を出す"), FALSE, tr_("項目がすべて数値のときだけ使います（例：どれも「円」）。"))), an_comptab)
+              O_check("unit", tr_("数値の項目の単位がそろっているので平均の図を出す"), FALSE, tr_("項目がすべて数値のときだけ使います（例：どれも「円」）。"))), an_comptab)
 
 # ---------------------------------------------------------------- 相関の一覧（種類の違う変数を並べた相関行列）
 an_cormat <- function(df, req) {
@@ -959,13 +959,13 @@ an_cormat <- function(df, req) {
   res$headline <- list(hl(tr_("変数"), as.character(k)), hl(tr_("有意な組"), paste0(ns, " / ", sum(lt))), hl("n", as.character(res$n$used))); res$row <- list(stat = paste0(tr_("有意な組 "), ns, " / ", sum(lt)), effect = "")
   res$report <- paste0(trf("%d 個の変数（%s）の間の%sを求めた。", k, paste(q(labs), collapse = tr_("・")), if (meth == "pearson") tr_("ピアソンの積率相関係数") else tr_("スピアマンの順位相関係数")), if (holm) tr_("p 値は組み合わせの数でホルム法により補正した。") else "",
     if (nrow(top)) trf("%d 組のうち %d 組が統計的に有意であった。相関が強い順に、%sであった。", sum(lt), ns, paste(vapply(seq_len(nrow(top)), function(i) paste0(q(labs[top[i, 2]]), tr_("と"), q(labs[top[i, 1]]), tr_("（"), if (meth == "pearson") "r" else "ρ", " = ", fmt_num(R[top[i, 1], top[i, 2]]), tr_("）")), ""), collapse = tr_("、"))) else tr_("統計的に有意な相関はなかった。"))
-  res$notes <- c(tr_("相関は、一方が他方の原因であることを示すものではありません。"), if (!holm && sum(lt) >= 10) tr_("組み合わせの数が多いため、偶然に有意となる相関が混ざりやすくなっています。結論に使うときは、オプションのホルム法の補正を付けてください。"),
-    if (meth == "pearson" && any(vapply(vs, function(v) identical(v$type, "ordinal"), TRUE))) tr_("順序のある回答は段階の得点を数値とみなしています。間隔が等しいと見なせないときは、スピアマンの順位相関を選んでください。"),
-    if (any(vapply(vs, function(v) identical(v$type, "ordinal"), TRUE))) tr_("相関の符号は配点の向きで決まります。既定では、選択肢の並びの先頭が高い点です。"))
+  res$notes <- c(tr_("相関は一方が他方の原因であることを示すものではありません。"), if (!holm && sum(lt) >= 10) tr_("組み合わせの数が多いため、偶然に有意となる相関が混ざりやすくなっています。結論に使うときはオプションのホルム法の補正を付けてください。"),
+    if (meth == "pearson" && any(vapply(vs, function(v) identical(v$type, "ordinal"), TRUE))) tr_("順序のある回答は段階の得点を数値とみなしています。間隔が等しいと見なせないときはスピアマンの順位相関を選んでください。"),
+    if (any(vapply(vs, function(v) identical(v$type, "ordinal"), TRUE))) tr_("相関の符号は配点の向きで決まります。既定では選択肢の並びの先頭が高い点です。"))
   res$chk <- list(R = R[lt], P = P[lt])
   finish(res, alpha)
 }
 register("cormat", tr_("相関の一覧（3 つ以上の変数）"), tr_("関連・相関"), tr_("数値・段階の回答・尺度得点など、複数の変数どうしの相関係数を、平均・標準偏差とともに 1 枚の表にまとめます。"),
          list(S("items", tr_("相関を調べる変数"), num_types, tr_("例：尺度得点、通学時間、満足度"), many = TRUE)),
          list(O_select("method", tr_("相関係数の種類"), list(pearson = tr_("ピアソンの積率相関"), spearman = tr_("スピアマンの順位相関")), "pearson", tr_("外れ値がある、分布が偏っている、段階が少ないときは、順位相関が向きます。")),
-              O_check("holm", tr_("p 値を組み合わせの数で補正する（ホルム法）"), FALSE), O_check("listwise", tr_("すべての変数に答えた人だけで計算する"), FALSE, tr_("外すと、組み合わせごとに両方に答えた人で計算します。"))), an_cormat)
+              O_check("holm", tr_("p 値を組み合わせの数で補正する（ホルム法）"), FALSE), O_check("listwise", tr_("すべての変数に答えた人だけで計算する"), FALSE, tr_("外すと組み合わせごとに両方に答えた人で計算します。"))), an_cormat)

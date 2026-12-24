@@ -195,7 +195,7 @@
     if (!L && !M) it.push({ name: _t('模様を付ける'), run: function () { patPop(x, y); } });
     if (L) it.push({ name: _t('線と点の形'), run: function () { linePop(x, y); } }); else it.push({ name: _t('枠線を変える'), run: function () { borderPop(x, y); } });
     if (M) it.push({ name: _t('点の形と大きさ'), run: function () { markPop(x, y); } });
-    if (i >= 0 && c.keys.length > 1) it.push({ name: _t('系列の名前を変える'), run: function () { var el = w.querySelector('[data-el="legname:' + i + '"]'); if (el) U.editLegName(w, el, i); else A.toast(_t('凡例を出すと、名前を変えられます。')); } });
+    if (i >= 0 && c.keys.length > 1) it.push({ name: _t('系列の名前を変える'), run: function () { var el = w.querySelector('[data-el="legname:' + i + '"]'); if (el) U.editLegName(w, el, i); else A.toast(_t('凡例を出すと名前を変えられます。')); } });
     it.push('-');
     if (p.ck !== null) it.push({ name: _t('系列全体を選ぶ'), run: function () { sel.parts = [{ sk: p.sk, ck: null }]; mark(); } });
     if (c.dims.cat || c.dims.ser) it.push({ name: _t('並べ替え…'), run: function () { orderMenu(x, y); } });

@@ -475,3 +475,6 @@ body.md-moving, body.md-moving * { cursor: move !important; user-select: none; }
 .md-pane-help { font-weight: 700; }
 /* 日本語の文を文節の区切りで改行する（対応していないブラウザーでは、これまでどおり） */
 .md-modal-body, .md-drop, .md-pane-body, .md-man-body { word-break: auto-phrase; }
+.md-az-row select, .md-az-row input[type=text] { height: 30px; border: 1px solid var(--rule-d); border-radius: 3px; padding: 0 8px; font: inherit; background: #FFF; }
+.md-az-row input[type=text] { flex: 1; min-width: 180px; }
+.md-az-ex { margin: 0 0 8px; }

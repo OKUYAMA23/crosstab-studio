@@ -51,13 +51,16 @@ function ethics(rows, pii) {
   Object.entries(hit).forEach(([k, q]) => { const [w, j] = k.split('|'); L.push(`列 ${j}：${w}が書かれた可能性のある回答 ${q.length} 件（行 ${q.slice(0, 12).join(', ')}${q.length > 12 ? ' …' : ''}）`); });
   rows[0].forEach((h, j) => { if (/病気|病歴|持病|障害|障がい|診断|服薬|宗教|信仰|国籍|人種|民族|性的指向|性自認|いじめ|虐待|犯罪|逮捕|自殺|自傷|年収|世帯収入|家計|成績|偏差値/.test(h)) L.push(`列 ${j + 1}「${cut(h, 30)}」：配慮が要る内容の設問（法律上の要配慮個人情報に当たることがある）`); });
   const at = rows[0].map((h, j) => /学年|性別|年齢|年代|学級|クラス|(^|\D)組|学科|コース|部活|出身|職業|学校名|居住|市町村/.test(h) && new Set(body.map(r => r[j])).size > 1 && !P.has(j + 1) ? j : -1).filter(j => j >= 0).slice(0, 4);
-  if (at.length > 1) { const c = {}; body.forEach(r => { const k = at.map(j => r[j]).join('\u001f'); c[k] = (c[k] || 0) + 1; }); const one1 = Object.values(c).filter(n => n === 1).length; if (one1) L.push(`属性の組み合わせ（列 ${at.map(j => j + 1).join('・')}）が 1 人しかいない回答 ${one1} 件。校内で配るときは、だれの回答か分かるおそれがある`); }
+  if (at.length > 1) { const c = {}; body.forEach(r => { const k = at.map(j => r[j]).join('\u001f'); c[k] = (c[k] || 0) + 1; }); const one1 = Object.values(c).filter(n => n === 1).length; L.push(!one1 ? `属性の組み合わせ（列 ${at.map(j => j + 1).join('・')}）が 1 人しかいない回答は 0 件（いちばん少ない組み合わせで ${Math.min(...Object.values(c))} 人）` : `属性の組み合わせ（列 ${at.map(j => j + 1).join('・')}）が 1 人しかいない回答 ${one1} 件。校内で配るときは、だれの回答か分かるおそれがある`); }
   return L;
 }
 function numValues(x, rows) {
   const map = new Map((x.clean?.fixed || []).map(f => [String(f.raw).trim(), f.val]));
   return rows.slice(1).map((r, i) => { const s = (r[x.col - 1] || '').trim(); if (!s) return null; const v = map.has(s) ? map.get(s) : Number(s); return Number.isFinite(v) ? { row: i + 1, raw: s, v } : null; }).filter(Boolean).sort((a, b) => a.v - b.v);
 }
+
+// 結果の注意書き。画面の操作の説明（図の切り替えなど）は、AI の返事と判断メモには要らないので除く
+function notesOf(r) { return (r.notes || []).filter(n => !/切り替えられます。?$/.test(n)); }
 
 // ---------------- inspect
 async function inspect(file, text) {
@@ -75,7 +78,7 @@ async function inspect(file, text) {
         console.log(`    得点の向き: 先頭の「${cut(c.options[0].value, 20)}」が最も高い得点になる`);
         const nums = c.options.map(o => { const m = o.value.normalize('NFKC').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? +m[0] : null; }), all = nums.length > 2 && nums.every(n => n !== null);
         if (all && c.options.every(o => /^\s*\d+\s*位?\s*$/.test(o.value.normalize('NFKC')))) console.log('    ★数字だけの選択肢。順位を答える設問なら 1 位を先頭に、点数なら高い点を先頭にする（order で指定）');
-        else if (all && nums.every((n, i) => !i || n >= nums[i - 1])) console.log('    ★数が小さい順に並んでいる。金額・時間・量の区分なら、order に多い順で書く（そのままだと、少ないほど高い得点になり、順位の検定の向きが逆になる）');
+        else if (all && nums.every((n, i) => !i || n >= nums[i - 1]) && !/学年|年生/.test(h)) console.log('    ★数が小さい順に並んでいる。金額・時間・量の区分なら、order に多い順で書く（そのままだと、少ないほど高い得点になり、順位の検定の向きが逆になる）');
       }
       const few = c.options.filter(o => o.n < 5).length; if (c.options.length > 1 && few) console.log(`    注意: 5 人未満の選択肢が ${few} 個`);
     }
@@ -232,7 +235,7 @@ async function run(planFile, out) {
   const TYPE = { nominal: '単一回答', ordinal: '順序あり', multi: '複数回答', numeric: '数値', time: '日時', text: '使わない（自由記述）' }, KIND = { confirmatory: '調べたいことに答える検定', exploratory: '探索的', descriptive: '集計' };
   const L = [`# 判断メモ：${plan.title}`, '', `データ ${name}（回答 ${App.S.data.nrow} 件）／CrossTab Studio ${e.version}／${new Date().toLocaleDateString('sv-SE')}`, '', '計算と報告書の文はアプリが作りました。このメモは、AI が決めたことを人が確かめるためのものです。', '', '## 調べたいことと解析', ''];
   const sec = (title, list) => { if (!list.length) return; L.push(`### ${title}`, ''); list.forEach(t => { const r = by(t.id); L.push(`**${items.indexOf(t) + 1}. ${r.name}**（${App.def(t.a.type).name}、${KIND[t.a.kind]}）`, ''); L.push(`- 選んだ理由：${t.a.reason}`); if (t.a.changeReason) L.push(`- 1 回目のあとで変えた理由：${t.a.changeReason}`);
-    L.push(r.ok ? `- 結果：${(r.headline || []).map(h => `${h.label} ${/^[<>]/.test(h.value) ? '' : '= '}${h.value}`).join('、')}${r.pAdjusted != null ? `、補正後の p ${pfmt(r.pAdjusted).replace(/^(?!<)/, '= ')}` : ''}` : `- **計算できませんでした**：${r.message}`); (r.notes || []).forEach(n => L.push(`- 注意：${one(n)}`)); L.push(''); }); };
+    L.push(r.ok ? `- 結果：${(r.headline || []).map(h => `${h.label} ${/^[<>]/.test(h.value) ? '' : '= '}${h.value}`).join('、')}${r.pAdjusted != null ? `、補正後の p ${pfmt(r.pAdjusted).replace(/^(?!<)/, '= ')}` : ''}` : `- **計算できませんでした**：${r.message}`); notesOf(r).forEach(n => L.push(`- 注意：${one(n)}`)); L.push(''); }); };
   (plan.questions || []).forEach(q => sec(`${q.id}：${q.text}`, items.filter(t => t.a.question === q.id)));
   sec(plan.questions?.length ? 'そのほか' : '集計', items.filter(t => !(plan.questions || []).some(q => q.id === t.a.question)));
   (plan.questions || []).filter(q => !items.some(t => t.a.question === q.id)).forEach(q => L.push(`**${q.id}：${q.text}** には、対応する解析がありません。`, ''));
@@ -253,7 +256,7 @@ async function run(planFile, out) {
 
   // ---- 画面への要約
   const failN = res.filter(r => !r.ok);
-  for (const [i, t] of items.entries()) { const r = by(t.id); console.log(`\n[${i + 1}] ${r.name}（${t.a.type}、${t.a.kind}）${r.ok ? '' : '  ★計算できず: ' + r.message}`); if (r.ok) { console.log('  ' + (r.headline || []).map(h => `${h.label}${/^[<>]/.test(h.value) ? ' ' : '='}${h.value}`).join('  ') + (r.pAdjusted != null ? `  補正後の p ${pfmt(r.pAdjusted).replace(/^(?!<)/, '= ')}` : '')); console.log('  文: ' + one(r.report)); (r.notes || []).forEach(n => console.log('  注意: ' + one(n))); } }
+  for (const [i, t] of items.entries()) { const r = by(t.id); console.log(`\n[${i + 1}] ${r.name}（${t.a.type}、${t.a.kind}）${r.ok ? '' : '  ★計算できず: ' + r.message}`); if (r.ok) { console.log('  ' + (r.headline || []).map(h => `${h.label}${/^[<>]/.test(h.value) ? ' ' : '='}${h.value}`).join('  ') + (r.pAdjusted != null ? `  補正後の p ${pfmt(r.pAdjusted).replace(/^(?!<)/, '= ')}` : '')); console.log('  文: ' + one(r.report)); notesOf(r).forEach(n => console.log('  注意: ' + one(n))); } }
   if (items.some(t => t.figWarn.length)) { console.log('\n★ 図の指定どおりにならなかった所（止めずに作った。直せるものは plan を直して実行し直し、残ったものは返事で人に伝える）'); items.forEach((t, i) => t.figWarn.forEach(w => console.log(`  [${i + 1}] ${w}`))); }
   const long = columns.filter(c => c.label.length > 25 && items.some(t => JSON.stringify(t.a.slots).match(new RegExp(`(^|\\D)${c.col}(\\D|$)`))));
   if (long.length) console.log('\n★ 表示名が長く、表の題や図の文字がはみ出すおそれのある列: ' + long.map(c => c.col).join(', ') + ' → columns で短い label を付けて実行し直す');

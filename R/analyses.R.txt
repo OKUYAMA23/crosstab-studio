@@ -14,7 +14,7 @@ O_select <- function(id, label, choices, default, hint = "") {
        choices = lapply(names(choices), function(k) list(value = k, label = choices[[k]])))
 }
 OPT_RESID <- O_select("residMode", tr_("残差の判定基準"), list(z = tr_("有意水準どおり（補正なし）"), bonf = tr_("ボンフェローニ法で補正")), "z",
-                      tr_("どのセルが多い・少ないかを判定する基準です。補正すると、セルの数が多い表で誤って有意と判定することが減ります。"))
+                      tr_("どのセルが多い・少ないかを判定する基準です。補正するとセルの数が多い表で誤って有意と判定することが減ります。"))
 
 hl <- function(k, v) list(k = k, v = v)
 cat_types <- c("nominal", "ordinal")
@@ -158,7 +158,7 @@ an_freqmulti <- function(df, req) {
   txt <- paste0(txt, trf("%sと答えた割合は、%sであった。", q(first), paste0(it$names, " ", fmt_pct(rp[, 1]), "%", collapse = tr_("、"))))
   res$headline <- list(hl(tr_("設問"), as.character(k)), hl(tr_("回答者"), if (length(unique(nn)) == 1) as.character(nn[1]) else paste0(min(nn), tr_("〜"), max(nn))))
   res$row <- list(stat = "", effect = "")
-  res$notes <- c(tr_("割合の分母は、設問ごとの回答者数です。"), tienote)
+  res$notes <- c(tr_("割合の分母は設問ごとの回答者数です。"), tienote)
   if (tiedrop > 0) txt <- paste0(tienote, txt)
   if (isTRUE(opt(req, "friedman", FALSE))) {
     sc <- sapply(seq_along(it$F), function(j) lev_points(req$slots$items, it$lev, j)[as.integer(it$F[[j]])]); ok <- stats::complete.cases(sc); m <- sc[ok, , drop = FALSE]
@@ -175,7 +175,7 @@ an_freqmulti <- function(df, req) {
     txt <- paste0(txt, trf("すべての設問に答えた %d 人についてフリードマン検定を行った結果、設問の間の回答の傾向の差は%s（χ²(%s) = %s, %s, Kendall の W = %s）。",
                   nrow(m), if (sig) tr_("統計的に有意であった") else tr_("統計的に有意ではなかった"), ft$parameter, fmt_num(Q), fmt_p(res$p, lead0), fmt_num(W)),
                   if (sig) trf("平均順位は%sの順に高かった。", paste0(it$names[o], tr_("（"), fmt_num(mr[o]), tr_("）"), collapse = tr_("、"))) else "")
-    res$notes <- c(res$notes, tr_("フリードマン検定は、同じ人が答えた複数の設問の間で回答の傾向に差があるかを調べる検定です。Kendall の W は効果量（0〜1）です。"))
+    res$notes <- c(res$notes, tr_("フリードマン検定は同じ人が答えた複数の設問の間で回答の傾向に差があるかを調べる検定です。Kendall の W は効果量（0〜1）です。"))
   }
   res$report <- txt
   finish(res, alpha)
@@ -183,8 +183,8 @@ an_freqmulti <- function(df, req) {
 # 設問 × グループ（事前・事後など）：設問ごとに、群の行を並べる
 freqmulti_group <- function(df, req, it, tienote) {
   sg <- req$slots$g; alpha <- opt(req, "alpha", 0.05); g <- droplevels(slot_factor(df, sg)); L <- levels(g); k <- it$k
-  if (as.integer(sg$col) %in% as.integer(unlist(req$slots$items$cols))) stop_user(tr_("グループにした設問が、比べる設問にも入っています。どちらかから外してください。"))
-  if (length(L) < 2) stop_user(tr_("比較するには、"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
+  if (as.integer(sg$col) %in% as.integer(unlist(req$slots$items$cols))) stop_user(tr_("グループにした設問が比べる設問にも入っています。どちらかから外してください。"))
+  if (length(L) < 2) stop_user(tr_("比較するには"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
   cnt <- do.call(rbind, lapply(it$F, function(f) unclass(table(g, f)))); keys <- paste0(rep(it$names, each = length(L)), tr_("："), rep(L, k)); dimnames(cnt) <- list(keys, it$lev)
   if (any(rowSums(cnt) == 0)) stop_user(tr_("回答のない組み合わせがあります（"), paste(keys[rowSums(cnt) == 0], collapse = tr_("、")), tr_("）。その設問か群を外してください。"))
   tab <- as.table(cnt[, colSums(cnt) > 0, drop = FALSE]); rp <- prop.table(tab, 1); first <- colnames(tab)[1]
@@ -195,12 +195,12 @@ freqmulti_group <- function(df, req, it, tienote) {
   res$headline <- list(hl(tr_("設問"), as.character(k)), hl(tr_("群"), as.character(length(L))), hl("n", as.character(res$n$used))); res$row <- list(stat = "", effect = "")
   res$report <- paste0(trf("%s への回答を、%sの群別（%s）に集計した。", paste(q(it$names), collapse = tr_("・")), q(sg$label), paste(L, collapse = tr_("・"))),
     trf("%sと答えた割合は、%sであった。", q(first), paste(vapply(seq_len(k), function(i) trf("%sでは%s", q(it$names[i]), paste0(L, " ", fmt_pct(rp[h0[i] + seq_along(L) - 1, 1]), "%", collapse = tr_("、"))), ""), collapse = tr_("、"))))
-  res$notes <- c(tr_("割合の分母は、設問と群ごとの回答者数です。"), tr_("群の違いの検定は、「多くの項目の群比較の表」か、設問ごとのクロス集計で行ってください。"), if (isTRUE(opt(req, "friedman", FALSE))) tr_("グループに分けたときは、フリードマン検定は行いません。"), tienote)
+  res$notes <- c(tr_("割合の分母は設問と群ごとの回答者数です。"), tr_("群の違いの検定は、「多くの項目の群比較の表」か、設問ごとのクロス集計で行ってください。"), if (isTRUE(opt(req, "friedman", FALSE))) tr_("グループに分けたときはフリードマン検定は行いません。"), tienote)
   finish(res, alpha)
 }
 register("freqmulti", tr_("複数の設問の単純集計"), tr_("集計"), tr_("同じ選択肢で答える複数の設問（例：サービスごとの利用頻度）を並べて集計し、設問ごとに色を変えたグラフにします。"),
-         list(S("items", tr_("比べる設問（同じ選択肢）"), cat_types, tr_("例：Q4 の各サービス"), FALSE, TRUE), S("g", tr_("グループ（任意）"), cat_types, tr_("例：事前・事後、性別。選ぶと、設問ごとに群の行を並べます"), TRUE, optional = TRUE)),
-         list(O_check("friedman", tr_("設問の間で回答の傾向を比べる（フリードマン検定）"), FALSE, tr_("順序のある回答で、同じ人が答えた複数の設問の間に差があるかを調べます。すべての設問に答えた人だけで計算します。")),
+         list(S("items", tr_("比べる設問（同じ選択肢）"), cat_types, tr_("例：Q4 の各サービス"), FALSE, TRUE), S("g", tr_("グループ（任意）"), cat_types, tr_("例：事前・事後、性別。選ぶと設問ごとに群の行を並べます"), TRUE, optional = TRUE)),
+         list(O_check("friedman", tr_("設問の間で回答の傾向を比べる（フリードマン検定）"), FALSE, tr_("順序のある回答で同じ人が答えた複数の設問の間に差があるかを調べます。すべての設問に答えた人だけで計算します。")),
               O_check("excltie", tr_("同順位を含む回答を除く"), FALSE, tr_("項目に 1 位、2 位…と順位を付ける設問で、同じ順位を複数の項目に付けた回答を除きます。選択肢が順位のときだけ使います。"))),
          an_freqmulti)
 
@@ -211,7 +211,7 @@ crosstab_core <- function(df, req, method) {
   mt <- make_table(slot_factor(df, sa), slot_factor(df, sb)); tab <- mt$tab
   if (mt$n == 0) stop_user(tr_("2 つの質問の両方に答えた人がいません。列の組み合わせや絞り込みを見直してください。"))
   if (nrow(tab) < 2 || ncol(tab) < 2)
-    stop_user(tr_("検定には、行と列のそれぞれに回答のある選択肢が 2 つ以上必要です（現在 "), nrow(tab), tr_(" 行 × "), ncol(tab), tr_(" 列）。選択肢の設定や絞り込みを見直してください。"))
+    stop_user(tr_("検定には行と列のそれぞれに回答のある選択肢が 2 つ以上必要です（現在 "), nrow(tab), tr_(" 行 × "), ncol(tab), tr_(" 列）。選択肢の設定や絞り込みを見直してください。"))
   xt <- xtab_obj(tab, sa$label, sb$label, alpha, opt(req, "residMode", "z"))
   chk <- expected_check(tab); V <- cramers_v(tab); is22 <- all(dim(tab) == 2)
   res <- list(xtab = xt, n = n_info(nrow(df), mt$n), fig = list(type = "xtab"), notes = character(0))
@@ -261,7 +261,7 @@ crosstab_core <- function(df, req, method) {
 }
 register("chisq", tr_("カイ二乗検定"), tr_("2 つの質問の関連"), tr_("2 つの質問の答え方に関連があるかを調べます。クロス集計の基本の検定です。"),
          list(S("a", tr_("行（比べるグループ）"), cat_types, tr_("例：性別、学年")), S("b", tr_("列（回答）"), cat_types, tr_("例：ある・ない"))),
-         list(O_check("yates", tr_("イェーツの補正を使う（2×2 の表のとき）"), FALSE, tr_("2×2 の表で p 値を控えめにする補正です。人数が少ない 2×2 の表では、フィッシャーの正確確率検定のほうが適しています。")), OPT_RESID),
+         list(O_check("yates", tr_("イェーツの補正を使う（2×2 の表のとき）"), FALSE, tr_("2×2 の表で p 値を控えめにする補正です。人数が少ない 2×2 の表ではフィッシャーの正確確率検定のほうが適しています。")), OPT_RESID),
          function(df, req) crosstab_core(df, req, "chisq"))
 register("fisher", tr_("フィッシャーの正確確率検定"), tr_("2 つの質問の関連"), tr_("人数が少ないセルがあるときに使う、関連の検定です。2×2 の表ではオッズ比も出します。"),
          list(S("a", tr_("行（比べるグループ）"), cat_types, tr_("例：性別、学年")), S("b", tr_("列（回答）"), cat_types, tr_("例：ある・ない"))),
@@ -341,7 +341,7 @@ register("mwu", tr_("マン・ホイットニーの U 検定"), tr_("順序の�
 an_kw <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE)
   rs <- rank_setup(df, req); g <- rs$g; y <- rs$y; k <- nlevels(g); N <- rs$n
-  if (k < 2) stop_user(tr_("比較するには、"), q(rs$sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
+  if (k < 2) stop_user(tr_("比較するには"), q(rs$sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
   if (length(unique(y)) < 2) stop_user(tr_("すべての回答が同じ値のため、検定できません。"))
   kt <- stats::kruskal.test(y, g); H <- unname(kt$statistic); eps <- H / (N - 1)
   tb <- rank_tables(rs, df)
@@ -372,7 +372,7 @@ an_kw <- function(df, req) {
                        if (sig) trf("平均順位は%sの順に高かった。", paste0(vapply(levels(g)[o], q, ""), tr_("（"), vapply(tb$mr[o], fmt_num, "", d = 1), tr_("）"), collapse = tr_("、"))) else "", post)
   finish(res, alpha)
 }
-register("kw", tr_("クラスカル・ウォリス検定"), tr_("順序のある回答の比較"), tr_("3 つ以上のグループで、段階のある回答の傾向が違うかを調べます。どの組み合わせに差があるかも出します。"),
+register("kw", tr_("クラスカル・ウォリス検定"), tr_("順序のある回答の比較"), tr_("3 つ以上のグループで段階のある回答の傾向が違うかを調べます。どの組み合わせに差があるかも出します。"),
          list(S("g", tr_("グループ（3 群以上）"), cat_types, tr_("例：学年、利用頻度"), TRUE), S("y", tr_("比べる回答（順序あり）"), rank_types, tr_("段階で答える質問、または数値"), TRUE)),
          list(), an_kw)
 
@@ -381,7 +381,7 @@ an_spearman <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE)
   sx <- req$slots$x; sy <- req$slots$y
   x <- slot_score(df, sx); y <- slot_score(df, sy); ok <- !is.na(x) & !is.na(y); x <- x[ok]; y <- y[ok]; n <- sum(ok)
-  if (n < 4) stop_user(tr_("相関を求めるには、両方に答えた人が 4 人以上必要です（現在 "), n, tr_(" 人）。"))
+  if (n < 4) stop_user(tr_("相関を求めるには両方に答えた人が 4 人以上必要です（現在 "), n, tr_(" 人）。"))
   if (length(unique(x)) < 2 || length(unique(y)) < 2) stop_user(tr_("どちらかの回答がすべて同じ値のため、相関を求められません。"))
   ct <- suppressWarnings(stats::cor.test(x, y, method = "spearman", exact = FALSE)); rho <- unname(ct$estimate)
   res <- list(test = tr_("スピアマンの順位相関"), p = unname(ct$p.value), n = n_info(nrow(df), n))
@@ -432,7 +432,7 @@ an_multi <- function(df, req) {
   M <- slot_multi(df, sm); g <- slot_factor(df, sg); ok <- !is.na(M[, 1]) & !is.na(g)
   M <- M[ok, , drop = FALSE]; g <- droplevels(g[ok]); n <- sum(ok)
   if (n == 0) stop_user(tr_("両方の質問に答えた人がいません。"))
-  if (nlevels(g) < 2) stop_user(tr_("比較するには、"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
+  if (nlevels(g) < 2) stop_user(tr_("比較するには"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
   ng <- as.integer(table(g)); items <- colnames(M)
   cnt <- t(sapply(seq_along(items), function(j) as.integer(tapply(M[, j], g, sum))))
   pct <- sweep(cnt, 2, ng, "/")
@@ -467,14 +467,14 @@ an_multi <- function(df, req) {
                        else tr_("いずれの選択肢でも群の間に有意な差は認められなかった。")))
   finish(res, alpha)
 }
-register("multi", tr_("複数回答のクロス集計"), tr_("複数回答"), tr_("「あてはまるものをすべて」の質問で、選択肢ごとの選ばれた割合をグループ別に比べます。"),
+register("multi", tr_("複数回答のクロス集計"), tr_("複数回答"), tr_("「あてはまるものをすべて」の質問で選択肢ごとの選ばれた割合をグループ別に比べます。"),
          list(S("m", tr_("複数回答の質問"), "multi"), S("g", tr_("グループ"), cat_types, tr_("例：性別、学年"), TRUE)), list(), an_multi)
 
 # ---------------------------------------------------------------- 同じ人の 2 つの回答の比較
 paired_setup <- function(df, req, need2 = FALSE) {
   sx <- req$slots$x; sy <- req$slots$y
   lx <- unique(slot_labels(sx)); ly <- unique(slot_labels(sy))
-  if (!identical(lx, ly)) stop_user(tr_("この検定では、2 つの質問の選択肢（名前と並び）が同じである必要があります。「選択肢の設定」でそろえてください（現在："), paste(lx, collapse = tr_("／")), tr_(" と "), paste(ly, collapse = tr_("／")), tr_("）。"))
+  if (!identical(lx, ly)) stop_user(tr_("この検定では 2 つの質問の選択肢（名前と並び）が同じである必要があります。「選択肢の設定」でそろえてください（現在："), paste(lx, collapse = tr_("／")), tr_(" と "), paste(ly, collapse = tr_("／")), tr_("）。"))
   if (need2 && length(lx) != 2) stop_user(tr_("マクネマー検定は 2 択どうしの比較です。「選択肢の設定」で選択肢を 2 つにまとめてください（現在 "), length(lx), tr_(" 個）。"))
   fx <- slot_factor(df, sx); fy <- slot_factor(df, sy); ok <- !is.na(fx) & !is.na(fy)
   list(sx = sx, sy = sy, fx = fx[ok], fy = fy[ok], lev = lx, n = sum(ok), px = lev_points(sx, lx), py = lev_points(sy, lx))
@@ -483,7 +483,7 @@ an_wsr <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE)
   ps <- paired_setup(df, req); k <- length(ps$lev)
   if (ps$n < 1) stop_user(tr_("両方の質問に答えた人がいません。"))
-  if (!identical(ps$px, ps$py)) stop_user(tr_("この検定では、2 つの質問の配点が同じである必要があります。「データ」の列の設定で配点をそろえてください。"))
+  if (!identical(ps$px, ps$py)) stop_user(tr_("この検定では 2 つの質問の配点が同じである必要があります。「データ」の列の設定で配点をそろえてください。"))
   x <- ps$px[as.integer(ps$fx)]; y <- ps$py[as.integer(ps$fy)]; d <- x - y; toplab <- top_label(ps$lev, ps$px)
   nz <- sum(d != 0); if (nz == 0) stop_user(tr_("2 つの回答がすべての人で同じため、検定できません。"))
   wt <- wilcox_paired(x, y)
@@ -505,7 +505,7 @@ an_wsr <- function(df, req) {
                        trf("%sのほうが%sの側の回答だった人は %d 人、%sのほうがそうだった人は %d 人、同じ回答の人は %d 人であった。", q(ps$sx$label), q(toplab), up, q(ps$sy$label), dn, eq))
   finish(res, alpha)
 }
-register("wsr", tr_("ウィルコクソンの符号付順位検定"), tr_("同じ人の 2 つの回答"), tr_("同じ選択肢で答える 2 つの質問（例：2 つのサービスの利用頻度）を、同じ人の中で比べます。"),
+register("wsr", tr_("ウィルコクソンの符号付順位検定"), tr_("同じ人の 2 つの回答"), tr_("同じ選択肢で答える 2 つの質問（例：2 つのサービスの利用頻度）を同じ人の中で比べます。"),
          list(S("x", tr_("回答 1（順序あり）"), "ordinal", "", TRUE), S("y", tr_("回答 2（同じ選択肢）"), "ordinal", "", TRUE)), list(), an_wsr)
 
 an_mcnemar <- function(df, req) {
@@ -536,9 +536,9 @@ an_trend <- function(df, req) {
   alpha <- opt(req, "alpha", 0.05); lead0 <- opt(req, "lead0", TRUE)
   sb <- req$slots$b; so <- req$slots$o
   lb <- unique(slot_labels(sb))
-  if (length(lb) != 2) stop_user(tr_("傾向検定では、"), q(sb$label), tr_("を 2 つの選択肢にする必要があります。「選択肢の設定」でまとめてください（現在 "), length(lb), tr_(" 個）。"))
+  if (length(lb) != 2) stop_user(tr_("傾向検定では"), q(sb$label), tr_("を 2 つの選択肢にする必要があります。「選択肢の設定」でまとめてください（現在 "), length(lb), tr_(" 個）。"))
   mt <- make_table(slot_factor(df, so), slot_factor(df, sb)); tab <- mt$tab
-  if (nrow(tab) < 3) stop_user(tr_("傾向検定には、"), q(so$label), tr_("に回答のある段階が 3 つ以上必要です（現在 "), nrow(tab), tr_(" 段階）。2 段階のときはカイ二乗検定を使ってください。"))
+  if (nrow(tab) < 3) stop_user(tr_("傾向検定には"), q(so$label), tr_("に回答のある段階が 3 つ以上必要です（現在 "), nrow(tab), tr_(" 段階）。2 段階のときはカイ二乗検定を使ってください。"))
   if (ncol(tab) < 2) stop_user(q(sb$label), tr_("の回答が 1 種類しかないため、検定できません。"))
   x <- tab[, 1]; nn <- rowSums(tab); pr <- x / nn
   sc <- if (is.null(so[["points"]])) seq_len(nrow(tab)) else lev_points(so, rownames(tab))     # 段階の得点（配点を選んだときはその点）
@@ -579,8 +579,8 @@ an_strat <- function(df, req) {
   ok <- !is.na(a) & !is.na(b) & !is.na(z)
   if (!any(ok)) stop_user(tr_("3 つの質問すべてに答えた人がいません。列の組み合わせや絞り込みを見直してください。"))
   a <- droplevels(a[ok]); b <- droplevels(b[ok]); z <- droplevels(z[ok])
-  if (nlevels(a) < 2 || nlevels(b) < 2) stop_user(tr_("行と列のそれぞれに、回答のある選択肢が 2 つ以上必要です。選択肢の設定や絞り込みを見直してください。"))
-  if (nlevels(z) < 2) stop_user(tr_("層には、回答のある選択肢が 2 つ以上必要です。層を分けない場合は、カイ二乗検定を使ってください。"))
+  if (nlevels(a) < 2 || nlevels(b) < 2) stop_user(tr_("行と列のそれぞれに回答のある選択肢が 2 つ以上必要です。選択肢の設定や絞り込みを見直してください。"))
+  if (nlevels(z) < 2) stop_user(tr_("層には回答のある選択肢が 2 つ以上必要です。層を分けない場合はカイ二乗検定を使ってください。"))
   t3 <- table(a, b, z); n <- sum(t3)
   # 層ごとの検定
   lay <- levels(z); rows <- list(); dropped <- character(0); sigl <- character(0)
@@ -625,7 +625,7 @@ an_strat <- function(df, req) {
     extra <- paste0(trf("層の影響を調整した共通オッズ比は %s（95%%CI [%s, %s]）であった。", fmt_num(or), fmt_num(ci[1]), fmt_num(ci[2])),
                     if (bd$p < alpha) trf("ブレスロー・デイ検定では、層の間でオッズ比が異なっていた（χ²(%s) = %s, %s）。層によって関連の強さが違うため、共通オッズ比より層ごとの結果を重視して解釈する必要がある。", bd$df, fmt_num(bd$stat), fmt_p(bd$p, lead0))
                     else trf("ブレスロー・デイ検定では、層の間でオッズ比が異なるとはいえなかった（χ²(%s) = %s, %s）。", bd$df, fmt_num(bd$stat), fmt_p(bd$p, lead0)))
-    res$notes <- c(res$notes, tr_("2×2 の表の CMH 検定は、連続性の補正なしで計算しています。"))
+    res$notes <- c(res$notes, tr_("2×2 の表の CMH 検定は連続性の補正なしで計算しています。"))
   } else res$notes <- c(res$notes, tr_("行または列の選択肢が 3 つ以上なので、一般化した CMH 検定（一般の関連）で計算しています。共通オッズ比は 2×2 の表のときだけ出します。"))
   if (length(dropped)) res$notes <- c(res$notes, trf("層「%s」は、回答のある選択肢が 1 つしかないため、層ごとの検定ができませんでした。", paste(dropped, collapse = tr_("」「"))))
   if (any(!keepz)) res$notes <- c(res$notes, trf("回答が 1 人以下の層（%s）は CMH 検定から除きました。", paste(lay[!keepz], collapse = tr_("、"))))

@@ -10,6 +10,8 @@ fmt_pct <- function(x, d = 1) fmt_num(100 * x, d)
 # p 値の桁数。有意水準の ±0.005 の範囲では、丸めで判定を誤解させないよう小数第 4 位まで出す（判定には丸める前の値を使う）
 p_digits <- function(p, alpha = getOption("cts.alpha", 0.05)) if (!is.na(p) && abs(p - alpha) < 0.005) 4L else 3L
 # 係数・信頼区間の数値。小数第 2 位に丸めると 0 になる値（|x| < 0.005）は、符号が分かるよう有効数字 2 桁で出す
+# 回帰直線の傾きなど、小さくなりやすい係数：0.1 未満は有効数字 2 桁で書く
+fmt_coef <- function(v) if (is.na(v)) "–" else if (v != 0 && abs(v) < 0.1) formatC(signif(v, 2), format = "fg", digits = 2, flag = "#") else fmt_num(v)
 fmt_num2s <- function(x) {
   x <- as.numeric(x)
   vapply(x, function(v) if (is.na(v)) "–" else if (v != 0 && abs(v) < 0.005) formatC(signif(v, 2), format = "fg", digits = 2, flag = "#") else fmt_num(v), "")
@@ -70,7 +72,7 @@ lev_points <- function(slot, lev, j = NULL) {
   if (is.null(pts)) return(as.numeric(rev(seq_along(lev))))
   p <- vapply(pts, function(x) if (is.null(x)) NA_real_ else as.numeric(x), 0)
   out <- p[match(lev, slot_labels(slot))]
-  if (anyNA(out)) stop_user(q(slot$label), tr_("の配点に、点が入っていない選択肢があります。「データ」の列の設定で、すべての選択肢に点を入れてください。"))
+  if (anyNA(out)) stop_user(q(slot$label), tr_("の配点に点が入っていない選択肢があります。「データ」の列の設定ですべての選択肢に点を入れてください。"))
   out
 }
 # 点の高い側の選択肢（「上位」として文に書く）
