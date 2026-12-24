@@ -709,6 +709,8 @@ run_analysis <- function(df, req) {
   res <- fig_flags(res, req)
   if (!isFALSE(res$ok)) res <- as_notes(res, d, req)
   res$type <- req$type
+  # 表のセルに名前が付いていると、画面に渡すときに行の並び（配列）でなくなり表を描けない。ここでまとめて外す
+  if (length(res$grids)) res$grids <- lapply(res$grids, function(g) { if (is.list(g$cells)) g$cells <- lapply(unname(g$cells), function(r) if (is.list(r)) unname(r) else r); g })
   # 報告書の文では、設問を省略しない名前（full）で書く。表示名を短く書き換えていても、文は元の質問に沿う
   sl <- req$slots; if (!is.null(req$filter) && length(req$filter$values)) sl <- c(sl, list(req$filter))
   sl <- Filter(function(s) !isTRUE(s[["many"]]) && is.character(s[["full"]]) && length(s[["full"]]) == 1 && nzchar(s[["full"]]) && is.character(s[["label"]]) && s[["full"]] != s[["label"]], sl)

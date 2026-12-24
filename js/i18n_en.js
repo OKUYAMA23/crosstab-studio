@@ -1819,6 +1819,7 @@ window.CTS_EN = {
 "層の間の違い": "Difference between strata",
 "層を分けないカイ二乗検定では%s（χ²(%s) = %s, %s）、層ごとの検定で有意であった層は%s": "Without stratification, the chi-square test %s (χ²(%s) = %s, %s); the strata with a significant association in the stratum-specific tests were %s",
 "層別のクロス集計": "Stratified cross-tabulation",
+"層別のクロス集計で 2×2 の表を選ぶと結果が表示されない不具合を直しました。": "Fixed the stratified cross-tabulation not showing results for 2×2 tables. ",
 "層別のクロス集計（CMH 検定）": "Stratified cross-tabulation (CMH test)",
 "層（分けて見る質問）": "Strata (question to split by)",
 "層：": "Stratum: ",

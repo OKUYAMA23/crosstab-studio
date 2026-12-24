@@ -534,6 +534,7 @@
  "F（ウェルチ）": "F (Welch)",
  "F（自由度 %d と n−%d）": "F (df %d and n−%d)",
  "Google スプレッドシートから読み込む": "Load from Google Sheets",
+ "Google スプレッドシートの URL を入れてください。": "Enter a Google spreadsheet URL. ",
  "Google スプレッドシートの回答": "Google_spreadsheet_responses",
  "Google スプレッドシートの回答_": "Google Sheets responses_",
  "Google フォーム": "Google Forms",
@@ -1830,6 +1831,7 @@
  "層の間の違い": "Difference between strata",
  "層を分けないカイ二乗検定では%s（χ²(%s) = %s, %s）、層ごとの検定で有意であった層は%s": "Without stratification, the chi-square test %s (χ²(%s) = %s, %s); the strata with a significant association in the stratum-specific tests were %s",
  "層別のクロス集計": "Stratified cross-tabulation",
+ "層別のクロス集計で 2×2 の表を選ぶと結果が表示されない不具合を直しました。": "Fixed the stratified cross-tabulation not showing results for 2×2 tables. ",
  "層別のクロス集計（CMH 検定）": "Stratified cross-tabulation (CMH test)",
  "層（分けて見る質問）": "Strata (question to split by)",
  "層：": "Stratum: ",
@@ -2796,6 +2798,5 @@
  "：{0}人（{1}%）": ": {0} ({1}%)",
  "：{0}人（行の {1}%{2}）": ": {0} ({1}% of row{2})",
  "：中央値 {0}（第1四分位 {1}、第3四分位 {2}、n = {3}）": ": median {0} (Q1 {1}, Q3 {2}, n = {3})",
- "；": "; ",
- "Google スプレッドシートの URL を入れてください。": "Enter a Google spreadsheet URL. "
+ "；": "; "
 }
