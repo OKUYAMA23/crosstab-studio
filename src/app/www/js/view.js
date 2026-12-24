@@ -306,7 +306,7 @@
       rbSmall({ act: 'dupTab', name: _t('複製'), ic: 'dup', tip: _t('選んだ解析と同じ設定の解析をもう 1 つ作ります。'), off: noTab }),
       rbSmall({ act: 'delTab', name: _t('削除'), ic: 'del', tip: _t('選んだ解析を削除します（元に戻せます）。'), off: noTab }));
     var bExport = rbLarge({ act: 'exportDlg', name: _t('書き出す'), ic: 'exportall', tip: _t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを選んで保存します。'), off: !has });
-    h.home = gFile + gEdit + rbGroup(_t('解析'), bNew, sEditAn, sOrder, sFold) + rbGroup(_t('書き出し'), bExport);
+    h.home = gFile + gEdit + rbGroup(_t('解析'), bNew, sEditAn, sOrder, sFold) + rbGroup(_t('書き出し'), bExport, window.CTS_WEB ? rbLarge({ act: 'aiZip', name: _t('AI 用 ZIP'), ic: 'aizip', tip: _t('研究計画に沿った解析を AI に進めさせるための ZIP を作ります。') }) : '') + rbGroup(_t('案内'), rbLarge({ act: 'manual', name: _t('使い方'), ic: 'manual', tip: _t('すべての操作の説明を開きます（F1）。') }));
     var sv = S.ui.selVar !== null ? A.v(S.ui.selVar) : null;
     h.data = rbGroup(_t('取り込み'), rbLarge({ act: 'openCsv', name: _t('CSV を開く'), ic: 'csv', tip: _t('回答の CSV ファイル、または Excel ファイル（.xlsx。1 枚目のシート）を選んで読み込みます（Ctrl+O）。') }),
       rbLarge({ act: 'replaceCsv', name: _t('差し替え'), ic: 'refresh', tip: _t('回答が増えた新しい CSV（または Excel ファイル）に差し替えます。同じ質問の列には、解析の設定を引き継ぎます。'), off: !has }),
@@ -453,7 +453,7 @@
   }
   function dropHtml() {
     var list = projListHtml();
-    return '<div class="md-drop" id="md_drop">' + window.icon('csv', 56) + _t('<h1>ここに CSV ファイルをドロップ</h1><p>Google フォームの回答（スプレッドシートの「ファイル → ダウンロード → カンマ区切り形式（.csv）」）をそのまま入れられます。Excel ファイル（.xlsx）も、1 枚目のシートを読み込めます。1 行目が質問、2 行目以降が回答の表です。</p><div class="md-row"><button class="md-btn md-btn-primary" data-act="openCsv">ファイルを選ぶ</button><button class="md-btn" data-act="openUrl">Google スプレッドシートの URL から</button></div>{0}<p>データはこのパソコンの中だけで処理され、外部には送信されません。</p></div>', list);
+    return '<div class="md-drop" id="md_drop">' + window.icon('csv', 56) + _t('<h1>ここに CSV ファイルをドロップ</h1><p>Google フォームの回答（スプレッドシートの「ファイル → ダウンロード → カンマ区切り形式（.csv）」）をそのまま入れられます。Excel ファイル（.xlsx）も、1 枚目のシートを読み込めます。1 行目が質問、2 行目以降が回答の表です。</p><div class="md-row"><button class="md-btn md-btn-primary" data-act="openCsv">ファイルを選ぶ</button><button class="md-btn" data-act="openUrl">Google スプレッドシートの URL から</button><button class="md-btn" data-act="manual">使い方</button></div>{0}<p>データはこのパソコンの中だけで処理され、外部には送信されません。</p></div>', list);
   }
   // 数値の列：直した回答・読めない回答の件数と、確かめる画面へのボタン。数値として読める選択肢の列には切り替えのボタン
   function numCell(x) {

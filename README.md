@@ -5,7 +5,8 @@
 - アプリ：https://okuyama23.github.io/crosstab-studio/
 - ライセンス：MIT（`LICENSE`）。同梱の webR（GPL-3.0）、pdf-lib・fontkit・HarfBuzz（MIT）、字体（SIL OFL 1.1）は、それぞれのライセンスに従います。
 - 引用：`CITATION.cff` を参照してください（GitHub の「Cite this repository」からも書式を得られます）。
-- AI に解析を任せる：`agent/README.md` が AI 向けの手順書です。AI にこのリポジトリの URL と回答の CSV、調べたいことを渡すと、プロジェクト（.prj）、報告書（PDF・Word）、判断メモを作ります（Node.js だけで動き、ブラウザは要りません）。AI に渡した回答は、その AI のサービスに送られます。
+- 使い方：アプリの「ホーム」→「使い方」（F1）に、すべての操作の説明があります。
+- AI で解析を自動化する：アプリの「ホーム」→「AI 用 ZIP」（https://okuyama23.github.io/crosstab-studio/#ai ）で、回答と研究計画書を入れた ZIP を作り、AI に渡します。`agent/README.md` が AI 向けの手順書です。AI はプロジェクト（.prj）、報告書（PDF・Word）、判断メモを作ります（Node.js だけで動き、ブラウザは要りません）。AI に渡した回答は、その AI のサービスに送られます。
 - スクリプトからブラウザ版を動かす：`AGENTS.md` を参照してください。
 - 困ったとき：`TROUBLESHOOTING.md` に、図や解析が作れないときの原因と対処、解析の欄ごとに入る列の種類をまとめています。利用者の相談に答える AI もこれを参照します。
 

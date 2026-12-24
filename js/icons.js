@@ -102,6 +102,8 @@
     down: '<rect x="5" y="6" width="22" height="7" fill="' + W + '"/><rect x="5" y="19" width="22" height="7" fill="' + G + '"/><path d="M16 15v8M12.500 20l3.500 3.500 3.500-3.500" stroke="' + ADD + '" stroke-width="2.2"/>',
     fold: '<rect x="5" y="5" width="22" height="6" fill="' + G + '"/><rect x="5" y="13" width="22" height="6" fill="' + G + '"/><rect x="5" y="21" width="22" height="6" fill="' + G + '"/>',
     unfold: '<rect x="5" y="4" width="22" height="5" fill="' + G + '"/><rect x="5" y="9" width="22" height="9" fill="' + W + '"/><rect x="5" y="22" width="22" height="5" fill="' + G + '"/><path d="M9 13h14"/>',
+    manual: '<path d="M16 8c-3-2-7-2.500-12-2.500v19c5 0 9 .5 12 2.500 3-2 7-2.500 12-2.500v-19c-5 0-9 .5-12 2.500z" fill="' + W + '"/><path d="M16 8v19M8 11h4M8 16h4M20 11h4M20 16h4"/>',
+    aizip: '<rect x="6" y="4" width="20" height="24" fill="' + W + '"/><path d="M14 4v3h4v3h-4v3h4v3"/><rect x="14" y="17" width="4" height="5" fill="' + G + '"/>',
     exportall: '<path d="M4 9h8l3 3h13v14H4z" fill="' + Y + '"/><path d="M16 15v9M12 20l4 4 4-4" stroke="' + ADD + '" stroke-width="2.2"/>',
     palette: '<rect x="4" y="8" width="6" height="16" fill="#5F7D6C"/><rect x="10" y="8" width="6" height="16" fill="' + G + '"/><rect x="16" y="8" width="6" height="16" fill="' + Y + '"/><rect x="22" y="8" width="6" height="16" fill="' + W + '"/>',
     figadd: axes + '<rect x="9" y="15" width="5" height="12" fill="' + G + '"/><rect x="16" y="10" width="5" height="17" fill="' + G + '"/><path d="M25 4v8M21 8h8" stroke="' + ADD + '" stroke-width="2.2"/>',

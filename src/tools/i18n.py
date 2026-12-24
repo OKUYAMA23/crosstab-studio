@@ -14,7 +14,7 @@ DICT = os.path.join(ROOT, 'i18n', 'en.json')
 JA = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff\uff01-\uff60\u3000-\u303f\u2460-\u24ff]')
 JS_FILES = ['app/www/js/i18n.js', 'app/www/js/changelog.js', 'app/www/js/core.js', 'app/www/js/view.js', 'app/www/js/events.js', 'app/www/js/chart.js', 'app/www/js/xlsx.js',
             'app/www/js/textmine.js', 'app/www/js/pdfreport.js', 'app/www/js/docxreport.js', 'web/bridge.js', 'web/web.js',
-            'web/phone.js', 'web/touch.js']
+            'web/phone.js', 'web/touch.js', 'web/aizip.js']
 R_FILES = ['app/R/data.R', 'app/R/stats.R', 'app/R/analyses.R', 'app/R/analyses2.R', 'app/R/excel.R', 'app/R/rexport.R', 'app/R/server.R']
 
 

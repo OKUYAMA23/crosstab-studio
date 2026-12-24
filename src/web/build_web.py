@@ -8,7 +8,7 @@ shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT + '/R')
 shutil.copytree(ROOT + '/app/www/css', OUT + '/css'); shutil.copytree(ROOT + '/app/www/js', OUT + '/js')
 for d in ['vendor', 'fonts']: shutil.copytree(ROOT + '/app/www/' + d, OUT + '/' + d)
 for f in ['web.css', 'phone.css']: shutil.copy(WEB + '/' + f, OUT + '/css/' + f)
-for f in ['bridge.js', 'touch.js', 'web.js', 'phone.js']: shutil.copy(WEB + '/' + f, OUT + '/js/' + f)
+for f in ['bridge.js', 'touch.js', 'web.js', 'phone.js', 'aizip.js']: shutil.copy(WEB + '/' + f, OUT + '/js/' + f)
 import re as _re
 VERSION = _re.search(r"v: '([0-9.]+)'", open(ROOT + '/app/www/js/changelog.js', encoding='utf-8').read()).group(1)
 _b = open(OUT + '/js/bridge.js', encoding='utf-8').read().replace('__CTS_VERSION__', VERSION); open(OUT + '/js/bridge.js', 'w', encoding='utf-8').write(_b)
@@ -55,7 +55,7 @@ boot = '''<div id="md_boot"><img src="icons/icon-192.png" width="76" height="76"
 '''
 html = html.replace('<div class="md-app">', boot + '<div class="md-app">', 1)
 html = html.replace('<script src="js/icons.js"></script>', '<script src="js/bridge.js"></script>\n<script src="js/touch.js"></script>\n<script src="js/icons.js"></script>')
-html = html.replace('<script src="js/events.js"></script>', '<script src="js/events.js"></script>\n<script src="js/web.js"></script>\n<script src="js/phone.js"></script>')
+html = html.replace('<script src="js/events.js"></script>', '<script src="js/events.js"></script>\n<script src="js/web.js"></script>\n<script src="js/phone.js"></script>\n<script src="js/aizip.js"></script>')
 open(OUT + '/index.html', 'w', encoding='utf-8').write(html)
 # ホーム画面のアプリ（PWA）の設定：マニフェスト、アイコン、一式を端末に保存する sw.js
 os.makedirs(OUT + '/icons')
@@ -76,3 +76,6 @@ open(OUT + '/sw.js', 'w', encoding='utf-8').write(sw)
 print('webr files', n, round(size / 1e6, 1), 'MB', '| cache', VERSION + '-' + h, len(files), 'files | webr cache', hw, len(wfiles), 'files')
 # AI 向けの手順書と実行プログラム（agent/）。利用者の端末には保存しないので、sw.js の一覧を作ったあとで写す
 shutil.copytree(WEB + '/agent', OUT + '/agent')
+# アプリの中で AI 用 ZIP を作るときの中身の一覧と、AI 向けの文（aizip.js が読む）
+import sys; sys.path.insert(0, ROOT + '/tools'); import build_skills
+json.dump(build_skills.bundle(OUT), open(OUT + '/agent/bundle.json', 'w', encoding='utf-8'), ensure_ascii=False)

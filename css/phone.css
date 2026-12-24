@@ -43,3 +43,10 @@
 .md-phone .md-qsel { padding: 8px 8px 4px; }
 .md-phone .md-item-name { min-width: 0; overflow-wrap: anywhere; }
 .md-phone .md-item .md-mv { flex: none; min-width: 30px; min-height: 30px; }
+
+.md-phone .md-man { flex-direction: column; }
+.md-phone .md-man-side { width: auto; border-right: 0; border-bottom: 1px solid var(--rule); gap: 6px; }
+.md-phone .md-man-side select { display: block; }
+.md-phone .md-man-toc { display: none; }
+.md-phone .md-man-body { padding: 12px 14px 24px; }
+.md-phone .md-man-modal { height: 92vh; }
