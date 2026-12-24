@@ -42,7 +42,7 @@
       fsAxis: 12, fsTick: 12, fsLegend: 12, fsLabel: 11, lwAxis: 1, lwBar: 0.75, lwGrid: 0.5, labels: true, labelDec: 1, showN: true,
       legend: 'right', legFrame: false, legShape: 'square', legTitle: false, tickDir: 'out', tickLen: 4, grid: 'solid', gridColor: '#B3B3B3', frame: 'L',
       transparent: false, palette: 'gray', colorMode: null, colors: {}, min: null, max: null, step: null, vTitle: null, cTitle: null, barW: 70,
-      heatBy: 'row', bar: 'right', barShape: 'smooth', seed: 1, legX: null, legY: null, legBg: null, legNames: {}, labelWhat: 'value', styles: {}, cells: {}, ord: null };
+      heatBy: 'row', bar: 'right', barShape: 'smooth', seed: 1, legX: null, legY: null, legBg: null, legNames: {}, labelWhat: 'value', styles: {}, cells: {}, ord: null, sig: false, heads: {}, labelOut: true };
   }
   function fam(st) { var a = JA_ALIAS[st.fontJa]; return "'" + st.fontEn + "', '" + st.fontJa + "'" + (a ? ", '" + a + "'" : '') + ', sans-serif'; }
   function tw(s, size, st, bold) { mctx.font = (bold ? 'bold ' : '') + size + 'px ' + fam(st).replace(/'/g, '"'); return mctx.measureText(s).width; }
@@ -119,9 +119,10 @@
     var n = Object.assign({}, m, { src: m.src || m }), q;
     function rows(q) { ['count', 'pct', 'resid'].forEach(function (k) { if (n[k]) n[k] = pick(n[k], q); }); }
     function cols(q) { ['count', 'pct', 'resid'].forEach(function (k) { if (n[k]) n[k] = n[k].map(function (r) { return pick(r, q); }); }); }
+    if (m.type === 'prof') { if ((q = permOf(m.cats, o.cats))) { n.cats = pick(m.cats, q); ['mean', 'half', 'n', 'catp'].forEach(function (k) { if (n[k]) n[k] = pick(n[k], q); }); } if ((q = permOf(m.series, o.series))) { n.series = pick(m.series, q); ['mean', 'half', 'n'].forEach(function (k) { n[k] = n[k].map(function (r) { return pick(r, q); }); }); } return n; }
     if (m.type === 'items') { if ((q = permOf(m.items, o.items))) { n.items = pick(m.items, q); rows(q); } if ((q = permOf(m.choices, o.choices))) { n.choices = pick(m.choices, q); cols(q); } return n; }
-    if (m.type === 'xtab' || m.type === 'multi' || m.type === 'freq') { if (!m.time && (q = permOf(m.cats, o.cats))) { n.cats = pick(m.cats, q); rows(q); } if ((q = permOf(m.series, o.series))) { n.series = pick(m.series, q); cols(q); } return n; }
-    if (m.type === 'box' && (q = permOf(m.cats, o.cats))) { n.cats = pick(m.cats, q); n.box = pick(m.box, q); return n; }
+    if (m.type === 'xtab' || m.type === 'multi' || m.type === 'freq') { if (!m.time && (q = permOf(m.cats, o.cats))) { n.cats = pick(m.cats, q); rows(q); if (n.catp) n.catp = pick(n.catp, q); } if ((q = permOf(m.series, o.series))) { n.series = pick(m.series, q); cols(q); } return n; }
+    if (m.type === 'box' && (q = permOf(m.cats, o.cats))) { n.cats = pick(m.cats, q); n.box = pick(m.box, q); if (m.pairs) n.pairs = m.pairs.map(function (z) { return { a: q.indexOf(z.a), b: q.indexOf(z.b), p: z.p }; }); return n; }
     if (m.type === 'hist') {
       if ((q = permOf(m.series, o.series))) { n.series = pick(m.series, q); n.counts = m.counts.map(function (r) { return pick(r, q); }); }
       if (m.boxCats && (q = permOf(m.boxCats, o.series || o.cats))) { n.boxCats = pick(m.boxCats, q); n.box = pick(m.box, q); }
@@ -134,6 +135,7 @@
     var k = kindOf(m, st); if (!m) return {};
     if (m.type === 'items') return FLIP[k] ? { cat: 'choices', ser: 'items' } : { cat: 'items', ser: 'choices' };
     if (m.type === 'freq') return k === 'pareto' ? {} : PIEISH[k] ? { cat: null, ser: m.time ? null : 'cats' } : { cat: m.time ? null : 'cats', ser: (m.series || []).length > 1 ? 'series' : null };
+    if (m.type === 'prof') return { cat: 'cats', ser: 'series' };
     if (m.type === 'xtab' || m.type === 'multi') return k === 'scatter' || k === 'flow' ? {} : k === 'dotcmp' && m.type === 'xtab' ? { cat: 'series', ser: 'cats' } : { cat: 'cats', ser: 'series' };
     if (m.type === 'box') return k === 'slope' || k === 'diffhist' ? {} : { cat: 'cats', ser: null };
     if (m.type === 'hist') return BASE[k] === 'box' || k === 'box' ? { cat: 'series', ser: null } : { cat: null, ser: (m.series || []).length > 1 ? 'series' : null };
@@ -199,10 +201,11 @@
     if (!res || !res.ok) return null;
     var f = res.fig || {};
     if (f.type === 'xtab' && res.xtab) return { type: 'xtab', cats: res.xtab.rows, series: res.xtab.cols, count: res.xtab.count, resid: res.xtab.resid || null, catTitle: res.xtab.rowLabel, seriesTitle: res.xtab.colLabel, prefer: f.prefer, sc: f.sc ? model({ ok: true, fig: f.sc }) : null, rowOrd: !!f.rowOrd, serOrd: !!f.serOrd, paired: !!f.paired, crit: res.xtab.crit };
-    if (f.type === 'items' && res.xtab) return { type: 'items', items: res.xtab.rows, choices: res.xtab.cols, count: res.xtab.count, prefer: f.prefer, serOrd: !!f.serOrd };
+    if (f.type === 'items' && res.xtab) return { type: 'items', items: res.xtab.rows, choices: res.xtab.cols, count: res.xtab.count, prefer: f.prefer, serOrd: !!f.serOrd, heads: f.heads || null, disp: f.disp || null };
     if (f.type === 'freq') return { type: 'freq', cats: f.cats, series: f.time ? ['回答数'] : f.series, count: f.count, base: f.base, catTitle: f.catTitle, multi: !!f.multi, time: !!f.time, prefer: f.prefer };
-    if (f.type === 'multi') return { type: 'multi', cats: f.cats, series: f.series, count: f.count, pct: f.pct, catTitle: f.catTitle, seriesTitle: f.seriesTitle };
-    if (f.type === 'box') return { type: 'box', cats: f.cats, box: f.box, catTitle: f.catTitle, valueTitle: f.valueTitle, series: [], prefer: f.prefer, coef: f.coef || null, ref: f.ref, paired: !!f.paired };
+    if (f.type === 'multi') return { type: 'multi', cats: f.cats, series: f.series, count: f.count, pct: f.pct, catTitle: f.catTitle, seriesTitle: f.seriesTitle, catp: f.catp || null, alpha: res.alpha };
+    if (f.type === 'prof') return { type: 'prof', cats: f.cats, series: f.series, mean: f.mean, half: f.half, n: f.n, catp: f.pa || null, alpha: res.alpha, range: f.range || null, catTitle: f.catTitle, seriesTitle: f.seriesTitle, valueTitle: f.valueTitle };
+    if (f.type === 'box') return { type: 'box', cats: f.cats, box: f.box, catTitle: f.catTitle, valueTitle: f.valueTitle, series: [], prefer: f.prefer, coef: f.coef || null, ref: f.ref, paired: !!f.paired, pairs: f.pairs || null, alpha: res.alpha };
     if (f.type === 'scatter') return { type: 'scatter', x: f.x, y: f.y, xTitle: f.xTitle, yTitle: f.yTitle, series: [], cats: [], fit: f.fit || null, band: f.band || null, xLev: f.xLev || null, yLev: f.yLev || null };
     if (f.type === 'hist') return { type: 'hist', edges: f.edges, counts: f.counts, series: f.series, xTitle: f.xTitle, seriesTitle: f.seriesTitle, intBins: !!f.intBins, box: f.box, boxCats: f.boxCats, catTitle: f.catTitle, cats: [] };
     if (f.type === 'scale') return { type: 'scale', names: f.names, corr: f.corr, eig: f.eig, facs: f.facs || [], load: f.load || null, prefer: f.prefer, series: [], cats: [] };
@@ -225,10 +228,11 @@
       return b0.concat(m.serOrd && m.series.length > 1 ? ['diverge'] : [], m.rowOrd && m.cats.length > 2 ? ['xline'] : [], m.resid ? ['residbar'] : [], m.paired ? ['flow'] : []);
     }
     if (m.type === 'items') return ['stack100', 'group', 'heat', 'pie', 'dotcmp', 'panels', 'donut'].concat(m.serOrd && m.choices.length > 1 ? ['diverge'] : []);
+    if (m.type === 'prof') return ['profdot', 'profline'].concat(m.range && m.cats.length > 2 && m.cats.length <= 12 ? ['radar'] : []);
     if (m.type === 'multi') return ['group', 'dotcmp', 'panels'].concat(m.cats.length > 2 && m.cats.length <= 12 ? ['radar'] : []);
     if (m.type === 'scatter') return ['scatter'].concat(m.band ? ['scatband'] : [], ['bubble']);
     if (m.type === 'hist') return ['hist', 'box'].concat(raw && m.box.length === m.series.length ? ['density', 'boxpt', 'violin', 'ecdf', 'qq'] : []);
-    if (m.type === 'scale') return (m.load ? ['loadbar'] : []).concat(['corr', 'scree']);
+    if (m.type === 'scale') return (m.load ? ['loadbar'] : []).concat(['corr'], m.eig && m.eig.length ? ['scree'] : []);
     return { map: ['map'], words: ['wbar', 'cloud', 'net'] }[m.type] || [];
   }
   // 種類どうしの関係：描き方を元の図と共有する種類（BASE）、円のように分類ごとに色を分ける種類（PIEISH）、行と列を入れ替えて描く種類（FLIP）
@@ -356,15 +360,30 @@
       } else if (st.orient !== 'v' || ext) {
         var cwB = Math.min(W * 0.30, maxOf(m.cats.map(function (c) { return tw(c, st.fsTick, st); })) + 2);
         var labMax = maxOf(m.cats.map(function (c) { return (wrap(c, cwB, st.fsTick, st).length + extraN) * lhF + 8; }));
-        H = Math.max(H, Math.ceil(chrome + nC * Math.max(labMax, (grp * (st.labels ? st.fsLabel + 3 : 8)) / bw, 22)));
+        var nHd = kx === 'strip' || kind === 'box' || kind === 'mean' ? 0 : m.cats.filter(function (c) { return (Object.keys(st.heads || {}).length ? st.heads : (m0.heads || {}))[c]; }).length;
+        H = Math.max(H, Math.ceil(chrome + nHd * (st.fsTick * 1.25 + 13) + nC * Math.max(labMax, (grp * (st.labels ? st.fsLabel + 3 : 8)) / bw, 22)));
       } else {
         var perBar = st.labels ? Math.max(st.fsLabel + 4, grp > 1 ? 14 : 30) : 8;
         W = Math.max(W, Math.ceil(70 + (nS > 1 && st.legend === 'right' ? W * 0.25 : 0) + nC * Math.max(grp * perBar / bw, 34)));
+        // 積み上げた棒で、区切りが狭くて棒の右へ引き出す数値があるときは、その場所の分だけ広げる（元の幅の 1.7 倍まで）
+        if ((kind === 'stack100' || kind === 'stack') && st.labels && st.labelOut !== false) {
+          var rtW = m.count.map(function (r) { return sum(r); }), mxT = kind === 'stack' ? maxOf(rtW) : 0, wmW = 0, nar = false;
+          m.count.forEach(function (r, i) { r.forEach(function (v) { if (!v) return; wmW = Math.max(wmW, tw(labelText(v, rtW[i] ? v / rtW[i] * 100 : 0, kind === 'stack'), st.fsLabel, st)); if (v / (mxT || rtW[i]) * H * 0.68 <= st.fsLabel + 3) nar = true; }); });
+          if (nar) W = Math.max(W, Math.min(W * 1.7, Math.ceil(76 + (nS > 1 && st.legend === 'right' ? 30 + st.fsLegend + Math.min(W * 0.32, maxOf((m.series || []).map(function (z) { return tw(z, st.fsLegend, st); }))) : 0) + nC * (2 * wmW + 25))));
+        }
       }
     }
     var top = 12, bottom = 10, left = 10, right = 14;
+    // 有意差の印（st.sig）：2 群の間のかっこ（平均・箱ひげ）か、分類の名前に付ける *（項目ごとの検定）。基準の説明を図の下に書く
+    var sigP = st.sig && m.pairs && (kind === 'mean' || kind === 'box') && !m.coef ? m.pairs.filter(function (z) { return isNum(z.p) && z.p < (m.alpha || 0.05); }) : [], sigC = !!(st.sig && m.catp), sigL = st.sig && (m.pairs && (kind === 'mean' || kind === 'box') || m.catp), sigA = m.alpha || 0.05, lhS = st.fsLabel + 9;
+    sigP = sigP.slice().sort(function (a, b) { return Math.abs(a.b - a.a) - Math.abs(b.b - b.a) || Math.min(a.a, a.b) - Math.min(b.a, b.b); }); var sigLv = 0;
+    sigP.forEach(function (z) { var a = Math.min(z.a, z.b), b = Math.max(z.a, z.b), k = 0; while (sigP.some(function (y) { return y !== z && y.lv === k && Math.min(y.a, y.b) < b && Math.max(y.a, y.b) > a; })) k++; z.lv = k; sigLv = Math.max(sigLv, k + 1); });
+    function stars(p) { return !isNum(p) || p >= sigA ? '' : p < 0.001 ? '***' : p < 0.01 ? '**' : '*'; }
+    if (sigL) { var sT = (sigA > 0.01 ? '* p < ' + sigA + ', ' : '') + '** p < 0.01, *** p < 0.001'; bottom += st.fsLabel + 6; }
+    if (sigP.length) { if (st.orient !== 'v') right += sigLv * (st.fsLabel + 12) + 4; else top += sigLv * lhS + 2; }
     if (ext && ext.size && st.fit !== false) H = Math.max(H, ext.size(envOf(true)) || 0);
     if (!st.transparent) o.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#FFFFFF"/>');
+    if (sigL) T(left, H - bottom + st.fsLabel + 5, sT, { size: st.fsLabel });
 
     // ---- 凡例の大きさを先に決める
     var colors = seriesColors(m.series || [], st, origS), lg = null, sw = st.fsLegend, gap = 6, lhL = st.fsLegend * 1.25;
@@ -439,6 +458,12 @@
       o.push('</g>');
     }
     var cTitle, vTitle, plot;
+    // 分類の見出し：heads は「この分類の上に置く見出し」。設定（st.heads）が空のときは、解析が付けた見出し（m.heads）を使う
+    function headsOf(m, on) {
+      var own = st.heads || {}, src = Object.keys(own).length ? own : (m0.heads || {}), t = [], off = [], n = 0, use = on && m.cats.some(function (c) { return src[c]; });
+      m.cats.forEach(function (c, i) { t[i] = use && src[c] ? String(src[c]) : ''; if (t[i]) n++; off[i] = n; });
+      return { t: t, off: off, n: n, name: function (c) { var i = m.cats.indexOf(c), s = use && m0.disp && m0.disp[c] ? m0.disp[c] : String(c); return sigC && i >= 0 && m.catp && stars(m.catp[i]) ? s + ' ' + stars(m.catp[i]) : s; } };
+    }
     if (ext) ext.draw(envOf()); else if (kind === 'heat') drawHeat(); else if (kind === 'scatter') drawScatter(); else if (kind === 'pie') drawPie(); else if (kind === 'hist') drawHist(); else if (kind === 'map') drawMap(); else if (kind === 'cloud') drawCloud(); else if (kind === 'net') drawNet(); else drawAxes();
     drawLegend(plot);
     return { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + (defs.length ? '<defs>' + defs.join('') + '</defs>' : '') + o.join('') + '</svg>', w: W, h: H, kind: BASE[kx] || ext ? kx : kind, omitted: omitted, outside: outside };
@@ -447,7 +472,7 @@
     function envOf(sizing) {
       return { m: m, st: st, L: L, en: lang === 'en', W: W, H: H, top: top, bottom: bottom, left: left, right: right, o: o, colors: colors, dispS: dispS, dec: dec, tickPad: tickPad, gridOn: gridOn, gridDash: gridDash, sizing: !!sizing, range: valRange, DASH: DASH,
         barW: Math.max(10, Math.min(100, +st.barW || 70)) / 100, T: T, TL: TL, line: line, rect: rect, mark: mark, PS: PS, edge: edge, fillOf: fillOf, tick: tick, aLines: aLines, aRes: aRes, drawBottomTitle: drawBottomTitle, drawSideTitle: drawSideTitle, frameAndAxes: frameAndAxes, thin: thin,
-        r1: r1, esc: esc, maxOf: maxOf, isNum: isNum, nice: nice, scaleFor: scaleFor, fmtTick: fmtTick, labelText: labelText, seriesColors: function (a) { return seriesColors(a, st); }, isPat: function (c) { return /^pat:/.test(c) && !/pat:(solid|white|gray)/.test(c); },
+        r1: r1, esc: esc, maxOf: maxOf, isNum: isNum, pullOut: pullOut, headsOf: headsOf, sigC: sigC, stars: stars, nice: nice, scaleFor: scaleFor, fmtTick: fmtTick, labelText: labelText, seriesColors: function (a) { return seriesColors(a, st); }, isPat: function (c) { return /^pat:/.test(c) && !/pat:(solid|white|gray)/.test(c); },
         tw: function (s) { return tw(String(s), st.fsTick, st); }, twL: function (s) { return tw(s, st.fsLabel, st); }, wrap: function (s, w) { return wrap(s, w, st.fsTick, st); }, clamp: function (l, n, w) { return clampLines(l, n, w, st.fsTick, st); },
         tip: function (c, s, n, p) { return (c ? c + ' / ' : '') + s + _t('：{0}人（{1}%）', n, p.toFixed(1)); }, omit: function () { omitted++; }, outside: function () { outside++; }, setPlot: function (p) { plot = p; } };
     }
@@ -458,6 +483,21 @@
     // 横軸の数値ラベルが重なるときは、間引く
     function thin(ticks, pxPer, widthOf) { var need = maxOf(ticks.map(widthOf)) + 8, k = Math.max(1, Math.ceil(need / Math.max(1, pxPer))); return function (i) { return i % k === 0; }; }
 
+    // 棒の外へ引き出す値のラベル。list：{ p: 区切りの中央, s, w }。edge は棒の上の端（横向き）か右の端（縦向き）、rg は置いてよい範囲。重なるときは端へずらす
+    function pullOut(list, horiz, edgeAt, rg, fs) {
+      var sz = function (z) { return horiz ? z.w + 5 : fs + 2; }, i;
+      list.sort(function (a, b) { return a.p - b.p; }); list.forEach(function (z) { z.c = z.p; });
+      if (sum(list.map(sz)) > rg[1] - rg[0]) { omitted += list.length; return; }
+      for (i = 0; i < list.length; i++) list[i].c = Math.max(list[i].c, (i ? list[i - 1].c + sz(list[i - 1]) / 2 : rg[0]) + sz(list[i]) / 2);
+      for (i = list.length - 1; i >= 0; i--) list[i].c = Math.min(list[i].c, (i < list.length - 1 ? list[i + 1].c - sz(list[i + 1]) / 2 : rg[1]) - sz(list[i]) / 2);
+      // 右（下）へ寄りすぎないように、かたまりの中心を元の位置の中心へ戻す
+      var g = []; list.forEach(function (z) { var k = g[g.length - 1], l = k && k[k.length - 1]; if (l && z.c - sz(z) / 2 <= l.c + sz(l) / 2 + 0.01) k.push(z); else g.push([z]); });
+      g.forEach(function (k, gi) { var d = sum(k.map(function (z) { return z.p - z.c; })) / k.length, lo = gi ? g[gi - 1][g[gi - 1].length - 1] : null, first = k[0], room = first.c - sz(first) / 2 - (lo ? lo.c + sz(lo) / 2 : rg[0]); if (d < 0) { d = Math.max(d, -room); k.forEach(function (z) { z.c += d; }); } });
+      list.forEach(function (z) {
+        if (horiz) { line(z.p, edgeAt + 1, z.c, edgeAt - 3, 0.6, '#595959'); T(z.c, edgeAt - 4, z.s, { size: fs, anchor: 'middle', tip: z.tip, at: z.at }); }
+        else { line(edgeAt - 1, z.p, edgeAt + 5, z.c, 0.6, '#595959'); T(edgeAt + 6, z.c + fs * 0.35, z.s, { size: fs, tip: z.tip, at: z.at }); }
+      });
+    }
     // ---- 円グラフ（12 時の位置から時計回り。入りきらない値は書かない）
     function drawPie() {
       var x0 = left, x1 = W - right, y0 = top, y1 = H - bottom, n = m.pies.length, lhT = st.fsTick * 1.25, best = null;
@@ -510,6 +550,7 @@
       var rowTot = isBox ? [] : m.count.map(function (r) { return sum(r); });
       var mode = kind === 'stack100' ? 'pct' : kind === 'stack' ? 'count' : (st.value === 'count' ? 'count' : 'pct');
       var colTot = isBox ? [] : (m.series || []).map(function (_, j) { return sum(m.count.map(function (r) { return r[j]; })); });
+      var HD = headsOf(m, st.orient !== 'v' && !isLine && !isBox && kx !== 'strip'), hdH = Math.round(st.fsTick * 1.25 + 13), dn = HD.name;
       function pctOf(i, j) { return m.type === 'multi' ? m.pct[i][j] * 100 : m.type === 'freq' ? (m.base ? m.count[i][j] / m.base * 100 : 0) : m.pctCol ? (colTot[j] ? m.count[i][j] / colTot[j] * 100 : 0) : (rowTot[i] ? m.count[i][j] / rowTot[i] * 100 : 0); }
       function val(i, j) { return mode === 'count' ? m.count[i][j] : pctOf(i, j); }
       var stacked = kind === 'stack100' || kind === 'stack', hi = 0, sc, vAuto;
@@ -533,12 +574,12 @@
       cTitle = st.cTitle === null || st.cTitle === undefined ? (m.catTitle || '') : st.cTitle;
       var showN = st.showN && m.type === 'xtab' && !m.pctCol, horiz = st.orient !== 'v' && !isLine, lhT = st.fsTick * 1.25, x0, x1, y0, y1, labs, cw;
       if (horiz) {
-        cw = Math.min(W * 0.30, maxOf(m.cats.map(function (c) { return tw(c, st.fsTick, st); })) + 2);
+        cw = Math.min(W * 0.30, maxOf(m.cats.map(function (c) { return tw(dn(c), st.fsTick, st); })) + 2);
         var bL = aLines(vTitle, W - left - right - 40), sL;
         y0 = top; y1 = H - bottom - (st.fsTick + tickPad + 4) - aRes(bL); if (y1 - y0 < 30) y1 = y0 + 30;
         sL = aLines(cTitle, y1 - y0 + 10);
-        var bandH = (y1 - y0) / nc, maxL = Math.max(1, Math.floor((bandH - 2) / lhT));
-        labs = m.cats.map(function (c, i) { var l = wrap(c, cw, st.fsTick, st), nl = showN && l.length + 1 <= maxL ? ['(' + L.n + rowTot[i] + ')'] : []; return clampLines(l, maxL - nl.length, cw, st.fsTick, st).concat(nl); });
+        var bandH = (y1 - y0 - HD.n * hdH) / nc, maxL = Math.max(1, Math.floor((bandH - 2) / lhT));
+        labs = m.cats.map(function (c, i) { var l = wrap(dn(c), cw, st.fsTick, st), nl = showN && l.length + 1 <= maxL ? ['(' + L.n + rowTot[i] + ')'] : []; return clampLines(l, maxL - nl.length, cw, st.fsTick, st).concat(nl); });
         var lw = maxOf(labs.map(function (l) { return maxOf(l.map(function (s) { return tw(s, st.fsTick, st); })); }));
         x0 = left + aRes(sL) + lw + tickPad + 4; x1 = W - right - tw(fmtTick(sc.max), st.fsTick, st) / 2;
       } else {
@@ -547,7 +588,7 @@
         x0 = left + aRes(sL) + tickW + tickPad + 4; x1 = W - right; if (x1 - x0 < 30) x1 = x0 + 30;
         if (isLine && nc) { var over = tw(String(m.cats[nc - 1]), st.fsTick, st) / 2 - (x1 - x0) / nc / 2; if (over > 0 && x1 - over - x0 > 60) x1 -= over; }   // 折れ線の右端の名前（日付など）が図の外に切れないようにする
         var band0 = (x1 - x0) / nc;
-        labs = m.cats.map(function (c, i) { if (isLine) return [String(c)]; var l = clampLines(wrap(c, Math.max(band0 - 6, st.fsTick), st.fsTick, st), 4, Math.max(band0 - 6, st.fsTick), st.fsTick, st); if (showN && band0 > tw('(' + L.n + rowTot[i] + ')', st.fsTick, st)) l.push('(' + L.n + rowTot[i] + ')'); return l; });
+        labs = m.cats.map(function (c, i) { if (isLine) return [String(c)]; var l = clampLines(wrap(dn(c), Math.max(band0 - 6, st.fsTick), st.fsTick, st), 4, Math.max(band0 - 6, st.fsTick), st.fsTick, st); if (showN && band0 > tw('(' + L.n + rowTot[i] + ')', st.fsTick, st)) l.push('(' + L.n + rowTot[i] + ')'); return l; });
         y0 = top + st.fsTick * 0.5; y1 = H - bottom - (maxOf(labs.map(function (l) { return l.length; })) * lhT + tickPad + 4) - aRes(bL);
       }
       if (x1 - x0 < 30) x1 = x0 + 30; if (y1 - y0 < 30) y1 = y0 + 30;
@@ -562,7 +603,7 @@
         else { if (gridOn && t > sc.min) line(x0, p, x1, p, st.lwGrid, st.gridColor, gridDash); tick(x0, p, false); if (show(i)) T(x0 - tickPad, p + st.fsTick * 0.35, fmtTick(t), { anchor: 'end' }); }
       });
       if (isBox && isNum(m.ref) && m.ref > sc.min && m.ref < sc.max) { var pr = pos(m.ref); if (horiz) line(pr, y0, pr, y1, Math.max(0.75, st.lwAxis), '#000000', '4 3'); else line(x0, pr, x1, pr, Math.max(0.75, st.lwAxis), '#000000', '4 3'); }   // 回帰係数の図の基準線（β = 0、オッズ比 = 1）
-      var band = (horiz ? y1 - y0 : x1 - x0) / nc, thick = band * Math.max(10, Math.min(100, +st.barW || 70)) / 100; if (kx === 'strip') thick = Math.min(thick, 90);
+      var band = (horiz ? y1 - y0 - HD.n * hdH : x1 - x0) / nc, thick = band * Math.max(10, Math.min(100, +st.barW || 70)) / 100; if (kx === 'strip') thick = Math.min(thick, 90);
       var skipK = horiz ? Math.max(1, Math.ceil(lhT / Math.max(1, band))) : isLine ? Math.max(1, Math.ceil((maxOf(labs.map(function (l) { return tw(l[0], st.fsTick, st); })) + 8) / Math.max(1, band))) : Math.max(1, Math.ceil(st.fsTick * 1.3 / Math.max(1, band)));   // 折れ線の日付は折り返さずに間引く       // 帯が細すぎるときは名前を間引く
       // 縦の棒の値のラベルの向きは、図全体で 1 つに決める：すべて横書きで置いて重ならなければ横書き、どこかで重なれば全部を縦書きにする
       function clAt(c) { return m.time ? '' : ' data-cl="' + esc(m.cats[c]) + '"'; }                                // 分類の名前の印（ドラッグで並べ替えるため）
@@ -585,8 +626,19 @@
           if (A9.l < B9.r - 0.5 && B9.l < A9.r - 0.5 && A9.t < B9.b && B9.t < A9.b) { uprightAll = false; break; }
         }
       }
+      // 積み上げた棒の値のラベル：縦向きは、いちばん長い数値が棒の幅に入る大きさまで文字を小さくする（下限は 75%）。
+      //   それでも区切りが狭くて入らない数値は、棒の外（横向きは上、縦向きは右）へ線で引き出す。その分だけ棒を細くする
+      var fsS = st.fsLabel, outOn = false, shiftB = 0;
+      if (stacked && st.labels && st.labelOut !== false) {
+        var segs = []; m.count.forEach(function (r, i) { r.forEach(function (v, j) { if (v) segs.push({ len: val(i, j) / (sc.max - sc.min) * len, s: labelText(v, pctOf(i, j), mode === 'count') }); }); });
+        var wMax = function (fs) { return maxOf(segs.map(function (z) { return tw(z.s, fs, st); })); };
+        if (!horiz) while (fsS > st.fsLabel * 0.75 && wMax(fsS) + 2 >= thick) fsS -= 0.5;
+        var need = horiz ? fsS + 7 : wMax(fsS) + 12, any = segs.some(function (z) { return horiz ? z.len <= tw(z.s, fsS, st) + 4 : z.len <= fsS + 3; });
+        var tNew = Math.min(thick, band - need - (horiz ? 0 : 7)); if (any && tNew > (horiz ? fsS + 3 : wMax(fsS) + 2)) { outOn = true; var slack = (band - tNew) / 2; shiftB = horiz ? Math.min(slack, need / 2 - 1) : -Math.max(0, Math.min(slack - 7, need / 2)); thick = tNew; }
+      }
       for (var c = 0; c < nc; c++) {
-        var b0 = (horiz ? y0 : x0) + band * c + (band - thick) / 2, mid = b0 + thick / 2;
+        var b0 = (horiz ? y0 + HD.off[c] * hdH : x0) + band * c + (band - thick) / 2 + shiftB, outL = [], mid = b0 + thick / 2;
+        if (HD.t[c]) T(x0 - tickPad - 1 - Math.min(maxOf(labs.map(function (l) { return maxOf(l.map(function (s) { return tw(s, st.fsTick, st); })); })), cw + 20), b0 - (band - thick) / 2 - hdH + st.fsTick + 4, HD.t[c], { bold: true, halo: true, at: ' data-head="' + esc(m.cats[c]) + '"' });
         if (c % skipK === 0) { if (horiz) TL(x0 - tickPad - 1, mid - (labs[c].length - 1) * lhT / 2 + st.fsTick * 0.35, labs[c], { anchor: 'end', at: clAt(c) }); else TL(mid, y1 + tickPad + st.fsTick * 0.9, labs[c], { anchor: 'middle', at: clAt(c) }); }
         if (isBox && kx === 'violin') { var bv = m.box[c]; window.Chart.violin(envOf(), bv, mid, thick / 2, pos, horiz, PS('box', m.cats[c], seriesColors(['box'], st)[0]), m.cats[c] + _t('：中央値 {0}（第1四分位 {1}、第3四分位 {2}、n = {3}）', bv.stats[2], bv.stats[1], bv.stats[3], bv.n)); continue; }
         if (isBox) { (kind !== 'box' ? drawMean : drawBox)(m.box[c], b0, thick, mid, pos, horiz, m.cats[c]); continue; }
@@ -607,10 +659,11 @@
           if (horiz) rect(Math.min(a, b2), t0, segLen, tt, cf, tip, q.at, q); else rect(t0, Math.min(a, b2), tt, segLen, cf, tip, q.at, q);
           if (!st.labels || (stacked && cnt === 0)) continue;
           if (stacked) {
-            if (horiz ? (segLen > lwid + 4 && tt > st.fsLabel + 2) : (segLen > st.fsLabel + 3 && tt > lwid + 2)) {
-              if (horiz) T((a + b2) / 2, t0 + tt / 2 + st.fsLabel * 0.35, lab, { size: st.fsLabel, anchor: 'middle', fill: ink, halo: isPat, tip: tip, at: q.at });
-              else T(t0 + tt / 2, (a + b2) / 2 + st.fsLabel * 0.35, lab, { size: st.fsLabel, anchor: 'middle', fill: ink, halo: isPat, tip: tip, at: q.at });
-            } else omitted++;
+            if (fsS !== st.fsLabel) lwid = tw(lab, fsS, st);
+            if (horiz ? (segLen > lwid + 4 && tt > fsS + 2) : (segLen > fsS + 3 && tt > lwid + 2)) {
+              if (horiz) T((a + b2) / 2, t0 + tt / 2 + fsS * 0.35, lab, { size: fsS, anchor: 'middle', fill: ink, halo: isPat, tip: tip, at: q.at });
+              else T(t0 + tt / 2, (a + b2) / 2 + fsS * 0.35, lab, { size: fsS, anchor: 'middle', fill: ink, halo: isPat, tip: tip, at: q.at });
+            } else if (outOn) outL.push({ p: (a + b2) / 2, s: lab, w: lwid, tip: tip, at: q.at }); else omitted++;
           } else if (horiz) {
             if (tt < st.fsLabel * 0.95) { omitted++; continue; }
             if (x1 - b2 >= lwid + 6 || segLen < lwid + 8) T(b2 + 4, t0 + tt / 2 + st.fsLabel * 0.35, lab, { size: st.fsLabel });
@@ -623,6 +676,7 @@
             else T(t0 + tt / 2 + st.fsLabel * 0.35, b2 + 4, lab, { size: st.fsLabel, rot: -90, anchor: 'end', fill: ink, halo: isPat });
           }
         }
+        if (outL.length) pullOut(outL, horiz, horiz ? b0 : b0 + thick, horiz ? [x0 + 2, x1 + 12] : [y0 - 4, y1], fsS);
       }
       if (kx === 'pareto') {                                                     // 多い順の累積の割合（縦軸は棒と同じ割合）
         var pc0 = 0, pp = m.cats.map(function (_, i) { pc0 += pctOf(i, 0); return [x0 + band * (i + 0.5), pos(Math.min(100, pc0)), pc0]; });
@@ -633,6 +687,11 @@
         var q = PS(m.series[si], null, colors[si] || '#000000'), own = q.lw || q.dash || q.mk || q.ms, col = q.fill.indexOf('|') > 0 ? solidOf(q.fill) : fillOf(q.fill), lw = +q.lw || Math.max(1.5, st.lwAxis * 1.5);
         o.push('<path d="' + pts.map(function (q, i) { return (i ? 'L' : 'M') + r1(q[0]) + ' ' + r1(q[1]); }).join('') + '" fill="none" stroke="' + col + '" stroke-width="' + lw + '"' + (DASH[q.dash] ? ' stroke-dasharray="' + DASH[q.dash] + '"' : '') + ' stroke-linejoin="round" stroke-linecap="' + (DASH[q.dash] ? 'butt' : 'round') + '"' + q.at + '/>');
         if (pts.length <= 60 || (own && q.mk && q.mk !== 'none')) pts.forEach(function (z) { mark(q.mk, z[0], z[1], q.ms ? q.ms / 2 : lw + 1.5, ' fill="' + col + '" stroke="#FFFFFF" stroke-width="0.8"' + q.at + ' data-tip="' + esc(z[2]) + '"'); });
+      });
+      sigP.forEach(function (z) {                                                // 2 群の間のかっこと *
+        var a = (horiz ? y0 : x0) + band * (Math.min(z.a, z.b) + 0.5) + 2, b = (horiz ? y0 : x0) + band * (Math.max(z.a, z.b) + 0.5) - 2, w = Math.max(0.75, st.lwAxis), tp = m.cats[z.a] + ' − ' + m.cats[z.b] + _t('：') + 'p ' + (z.p < 0.001 ? '< 0.001' : '= ' + z.p.toFixed(3)), s = stars(z.p);
+        if (horiz) { var x = x1 + 10 + z.lv * (st.fsLabel + 12); line(x, a, x, b, w); line(x - 4, a, x, a, w); line(x - 4, b, x, b, w); T(x + 3, (a + b) / 2, s, { size: st.fsLabel, anchor: 'middle', rot: 90, tip: tp }); }
+        else { var y = y0 - 6 - z.lv * lhS; line(a, y, b, y, w); line(a, y, a, y + 4, w); line(b, y, b, y + 4, w); T((a + b) / 2, y - 1, s, { size: st.fsLabel, anchor: 'middle', tip: tp }); }
       });
       frameAndAxes(x0, y0, x1, y1);                                              // 軸は最後に描いて棒の上に重ねる
       if (horiz) { drawBottomTitle(bL, (x0 + x1) / 2, 'vTitle', vTitle); drawSideTitle(sL, (y0 + y1) / 2, 'cTitle', cTitle); }

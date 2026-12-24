@@ -1,7 +1,7 @@
 # server.R ― 画面（ブラウザ）と R をつなぐ小さなローカルサーバー。127.0.0.1 だけで待ち受ける。
 
 APP_ID <- "CrossTabStudio"
-APP_VERSION <- "0.18.1"
+APP_VERSION <- "0.19.0"
 STORE <- new.env()          # 読み込んだデータ（id → data.frame）
 STATE <- new.env()
 STATE$last_ping <- Sys.time(); STATE$had_client <- FALSE; STATE$bye_at <- NULL
@@ -106,8 +106,8 @@ route <- function(req) {
   body <- read_json(req)
   df <- get_data(body$dataId)
   if (is.null(df)) return(json_resp(list(ok = FALSE, noData = TRUE, message = tr_("データが読み込まれていません。"))))
-  if (length(body$computed)) df <- add_computed(df, body$computed)   # 画面で作った尺度得点の列
   ex <- as.integer(unlist(body$exclude)); ex <- ex[!is.na(ex) & ex >= 1 & ex <= nrow(df)]
+  if (length(body$computed)) df <- add_computed(df, body$computed, ex)   # 画面で作った尺度得点・群分けの列
   if (length(ex)) df <- df[-ex, , drop = FALSE]                       # 無効にした回答の行（元のデータの行番号）は、すべての計算から除く
   if (path == "/api/counts") {                      # 無効回答を除いた後の人数（「回答の内訳」と数値の要約）
     out <- lapply(body$vars, function(v) {
@@ -137,6 +137,10 @@ route <- function(req) {
   if (path == "/api/timeinfo") {                    # 日時で回に分ける画面用：読み取った日時（1970-01-01 からの分）を古い順に返す
     t <- time_minutes(df[[body$col]]); bad <- sum(is.na(t) & !is.na(df[[body$col]]) & nzchar(trimws(as.character(df[[body$col]]))))
     return(json_resp(list(ok = TRUE, t = A(sort(t[!is.na(t)])), bad = bad)))
+  }
+  if (path == "/api/cutinfo") {                     # 値で群に分ける画面用：読み取った値（小さい順）
+    x <- slot_score(df, body$src); x <- sort(x[!is.na(x)])
+    return(json_resp(list(ok = TRUE, x = A(x), median = if (length(x)) stats::median(x) else NULL, mean = if (length(x)) mean(x) else NULL)))
   }
   if (path == "/api/coltext") {                     # テキストマイニング用：絞り込み後の自由記述（と群）を画面へ返す。単語に分けるのは画面側
     keep <- apply_filter(df, body$filter); d <- df[keep, , drop = FALSE]

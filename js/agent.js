@@ -85,6 +85,26 @@
     A.syncResults();
     return { col: x.col, type: x.type, label: x.label };
   }
+  // 列を作る。score：複数の項目の平均・合計（{ kind: 'score', name, items, reverse, method: 'mean' | 'sum' }）
+  //   cut：数値・得点を群に分ける（{ kind: 'cut', name, source, by: 'median' | 'mean' | 'points', points: [小さい順], groups: [低い群から順の名前] }）
+  async function addColumn(o) {
+    if (!S.data) fail('No data loaded. Call CTS.load() first.'); o = o || {};
+    var name = String(o.name || '').trim(); if (!name) fail('addColumn needs a name.');
+    if (o.kind === 'cut') {
+      if (['median', 'mean', 'points'].indexOf(o.by) < 0) fail('by must be median, mean or points.');
+      var sc = col(o.source); if (A.v(sc).type !== 'numeric') fail('source must be a numeric column or a score column.');
+      var r = await A.saveCut(null, { name: name, src: sc, how: o.by, breaks: (o.points || []).map(Number), names: o.groups || ['低群', '高群'] });
+      return { col: r.col, breaks: r.breaks, counts: r.counts };
+    }
+    if (o.kind !== 'score') fail('kind must be score or cut.');
+    var its = (o.items || []).map(col), rv = (o.reverse || []).map(col); if (its.length < 2) fail('score needs 2 or more items.');
+    its.forEach(function (c) { if (['ordinal', 'numeric'].indexOf(A.v(c).type) < 0) fail('Column ' + c + ' must be ordinal or numeric.'); });
+    rv.forEach(function (c) { if (its.indexOf(c) < 0) fail('reverse column ' + c + ' is not in items.'); });
+    if (S.P.vars.some(function (y) { return y.label === name; })) fail('A column named "' + name + '" already exists.');
+    var nc = Math.max.apply(null, S.P.vars.map(function (y) { return y.col; })) + 1;
+    A.commit(function () { S.P.vars.push({ col: nc, header: name, label: name, type: 'numeric', n: '–', nUnique: 0, cats: [], comp: { items: its, reverse: rv, method: o.method === 'sum' ? 'sum' : 'mean' } }); }, { quiet: true });
+    return { col: nc };
+  }
   // 無効回答（解析から除く）とフラッグ（目印）。rows は元のデータの行番号（1 から）
   function markRows(rows, kind, note) {
     var k = kind === 'flag' ? 'f' : 'x';
@@ -290,6 +310,7 @@
     (spec.invalidRows || []).forEach(function (r) { if (typeof r === 'object') markRows([r.row], 'invalid', r.note); else markRows([r], 'invalid'); });
     if (spec.flagRows && spec.flagRows.length) markRows(spec.flagRows, 'flag');
     if ((spec.invalidRows || []).length) await A.refreshCounts();
+    for (var ni = 0; ni < (spec.newColumns || []).length; ni++) await addColumn(spec.newColumns[ni]);
     var ids = []; for (var ai = 0; ai < (spec.analyses || []).length; ai++) ids.push(await addAnalysis(spec.analyses[ai]));
     var res = await wait(spec.timeoutMs);
     var out = { ok: res.every(function (r) { return r.ok || !r.ready; }), version: appVersion(), api: API_VERSION, rows: S.data.nrow, invalid: A.invalidRows().length, analyses: ids, results: res };
@@ -305,7 +326,7 @@
     return out;
   }
 
-  var api = { apiVersion: API_VERSION, version: appVersion, ready: ready, analyses: analyses, columns: columns, load: load, setColumn: setColumn,
+  var api = { apiVersion: API_VERSION, version: appVersion, ready: ready, analyses: analyses, columns: columns, load: load, setColumn: setColumn, addColumn: addColumn,
     markInvalid: function (rows, note) { return markRows(rows, 'invalid', note); }, markFlag: function (rows) { return markRows(rows, 'flag'); },
     unmarkInvalid: function (rows) { return unmarkRows(rows, 'invalid'); }, unmarkFlag: function (rows) { return unmarkRows(rows, 'flag'); },
     addAnalysis: addAnalysis, removeAnalysis: removeAnalysis, wait: wait, results: results, figure: figure,

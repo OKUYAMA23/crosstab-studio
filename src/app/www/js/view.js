@@ -103,6 +103,7 @@
   function fixed(v, d) { var s = (+v).toFixed(d); return /^-0\.?0*$/.test(s) ? s.slice(1) : s; }   // 「-0.00」は「0.00」にする
   function fmtCell(val, f) {
     if (val === null || val === undefined || (typeof val === 'number' && isNaN(val))) return '–';
+    if (val === '') return '';                                                // 見出しの行などの空の欄
     if (f === 'int') return String(Math.round(val)); if (f === 'pct') return (val * 100).toFixed(1); if (f === 'num1') return fixed(val, 1);
     if (f === 'num2') return fixed(val, 2); if (f === 'num2s') return fixed2s(val); if (f === 'num3') return fixed(val, 3); if (f === 'p') return fmtP(val); return String(val);
   }
@@ -148,7 +149,7 @@
       bold.push(b);
     });
     if (g.total) rows.push([_t('合計')].concat(g.total.map(function (val, j) { return fmtCell(val, g.fmt[j]); })));
-    return { caption: g.title, rows: rows, bold: bold, total: { row: !!g.total }, note: g.note || '', textCols: g.fmt.map(function (f) { return f === 'text'; }) };
+    return { caption: g.title, rows: rows, bold: bold, total: { row: !!g.total }, note: g.note || '', textCols: g.fmt.map(function (f) { return f === 'text'; }), sub: g.sub || null };
   }
   function tablesOf(tab, res) {
     if (!res || !res.ok) return [];
@@ -184,7 +185,7 @@
         if (bg) st += 'background:' + bg + ';';
         st += 'color:' + ink + ';';
         var txt = (t.textCols && t.textCols[j - 1]) || rowHead;
-        st += 'text-align:' + (head ? 'center' : txt ? 'left' : 'right') + ';' + (head || rowHead || (t.bold && t.bold[i] && t.bold[i][j]) ? 'font-weight:bold;' : '') + (head || txt ? 'white-space:normal;max-width:200px;line-break:strict;' + (rowHead ? 'min-width:7em;' : head ? 'min-width:3.5em;' : '') : 'white-space:nowrap;');
+        st += 'text-align:' + (head ? 'center' : txt ? 'left' : 'right') + ';' + (head || (rowHead && !(t.sub && t.sub[i - 1])) || (t.bold && t.bold[i] && t.bold[i][j]) ? 'font-weight:bold;' : 'font-weight:normal;') + (head || txt ? 'white-space:normal;max-width:200px;line-break:strict;' + (rowHead ? 'min-width:7em;' : head ? 'min-width:3.5em;' : '') : 'white-space:nowrap;');
         h += (head || rowHead ? '<th' : '<td') + ' style="' + st + '">' + esc(c) + (head || rowHead ? '</th>' : '</td>');
       });
       h += '</tr>';
@@ -209,7 +210,7 @@
     function tw(s, bold) { tctx.font = (bold ? 'bold ' : '') + fs + 'px ' + ff.replace(/'/g, '"'); return tctx.measureText(String(s)).width; }
     function wrapT(s, maxW, bold) { s = String(s); var out = [], cur = ''; for (var i = 0; i < s.length; i++) { if (cur && !/[。、，．）」』】〉》！？)\].,!?]/.test(s[i]) && tw(cur + s[i], bold) > maxW) { out.push(cur); cur = s[i]; } else cur += s[i]; } out.push(cur); return out; }
     function X(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-    var nR = t.rows.length, nC = t.rows[0].length, cells = t.rows.map(function (r, i) { return r.map(function (c, j) { var head = i === 0, rowHead = j === 0, txt = (t.textCols && t.textCols[j - 1]) || rowHead, bold = head || rowHead || !!(t.bold && t.bold[i] && t.bold[i][j]); return { lines: head || txt ? wrapT(c, 200, bold) : [String(c)], bold: bold, align: head ? 'middle' : txt ? 'start' : 'end' }; }); });
+    var nR = t.rows.length, nC = t.rows[0].length, cells = t.rows.map(function (r, i) { return r.map(function (c, j) { var head = i === 0, rowHead = j === 0, txt = (t.textCols && t.textCols[j - 1]) || rowHead, bold = head || (rowHead && !(t.sub && t.sub[i - 1])) || !!(t.bold && t.bold[i] && t.bold[i][j]); return { lines: head || txt ? wrapT(c, 200, bold) : [String(c)], bold: bold, align: head ? 'middle' : txt ? 'start' : 'end' }; }); });
     var cw = [], rh = [], i, j;
     for (j = 0; j < nC; j++) cw[j] = Math.ceil(Math.max.apply(null, cells.map(function (r) { return Math.max.apply(null, r[j].lines.map(function (l) { return tw(l, r[j].bold); })); })) + px * 2);
     for (i = 0; i < nR; i++) rh[i] = Math.ceil(Math.max.apply(null, cells[i].map(function (c) { return c.lines.length; })) * lh + py * 2);
@@ -311,7 +312,7 @@
       rbLarge({ act: 'replaceCsv', name: _t('差し替え'), ic: 'refresh', tip: _t('回答が増えた新しい CSV（または Excel ファイル）に差し替えます。同じ質問の列には、解析の設定を引き継ぎます。'), off: !has }),
       rbStack(rbSmall({ act: 'openUrl', name: _t('URL から'), ic: 'link', tip: _t('Google フォームの回答のスプレッドシートを、URL から読み込みます（共有の設定が必要です）。') }),
         rbSmall({ act: 'refreshUrl', name: _t('最新に更新'), ic: 'refresh', tip: _t('URL から読み込んだスプレッドシートを読み込み直し、増えた回答を反映します。解析の設定は残ります。'), off: !(has && S.P.srcUrl) }))) +
-      rbGroup(_t('列を作る'), rbLarge({ act: 'scoreNew', name: _t('尺度得点を作る'), ic: 'add', tip: _t('複数の項目（順序のある質問）の平均点・合計点を、新しい列として作ります。t 検定や相関などで使えます。'), off: !has }), rbLarge({ act: 'periodNew', name: _t('日時で回に分ける'), ic: 'period', tip: _t('タイムスタンプの日時で回答を「第 1 回」「第 2 回」…に分けた列を作ります。回どうしの比較（クロス集計・t 検定・分散分析など）に使えます。'), off: !has || !S.P.vars.some(function (y) { return y.type === 'time'; }) })) +
+      rbGroup(_t('列を作る'), rbLarge({ act: 'scoreNew', name: _t('尺度得点を作る'), ic: 'add', tip: _t('複数の項目（順序のある質問）の平均点・合計点を、新しい列として作ります。t 検定や相関などで使えます。'), off: !has }), rbLarge({ act: 'cutNew', name: _t('値で群に分ける'), ic: 'cut', tip: _t('数値や尺度得点を、中央値・平均・指定した値で「高群」「低群」などに分けた列を作ります。'), off: !has || !S.P.vars.some(function (y) { return y.type === 'numeric'; }) }), rbLarge({ act: 'periodNew', name: _t('日時で回に分ける'), ic: 'period', tip: _t('タイムスタンプの日時で回答を「第 1 回」「第 2 回」…に分けた列を作ります。回どうしの比較（クロス集計・t 検定・分散分析など）に使えます。'), off: !has || !S.P.vars.some(function (y) { return y.type === 'time'; }) })) +
       rbGroup(_t('表示'), rbRadio('ui.dataView', 'vars', _t('質問の一覧'), 'vars', _t('列（質問）ごとの種類と回答数を表示します。'), !has, true), rbRadio('ui.dataView', 'raw', _t('回答の一覧'), 'data', _t('回答そのものを表で表示します。'), !has, true)) +
       rbGroup(_t('選んだ列'), rbStack(_t('<label class="md-rfield" data-tip="選んだ列の種類を変えます。自動の判定が合わないときに直します。">種類<select data-var="type"') + (sv ? '' : ' disabled') + '>' + options([['nominal', _t('単一回答')], ['ordinal', _t('順序あり')], ['multi', _t('複数回答')], ['numeric', _t('数値')], ['time', _t('日時')], ['text', _t('使わない（自由記述など）')]], sv ? (sv.type === 'empty' ? 'text' : sv.type) : '') + '</select></label>',
         rbSmall({ act: 'freqOfVar', name: _t('この列を集計'), ic: 'add', tip: _t('選んだ列の単純集計を作ります。'), off: !sv || !A.isCat(sv) })));
@@ -434,10 +435,24 @@
   var growIO = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { growIO.unobserve(e.target); autoGrow(e.target); } }); }, { rootMargin: '600px 0px' }) : null;
   function growLater(root) { var ts = root.querySelectorAll('textarea[data-auto]'); if (!growIO) { ts.forEach(autoGrow); return; } growIO.disconnect(); ts.forEach(function (t) { growIO.observe(t); }); }
   function autoGrow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; }
+  // 保存したプロジェクトの一覧：お気に入りを上に、あとは新しい順。多いときは 3 件だけ出し、▽ で広げる
+  function favProjects() { try { return JSON.parse(localStorage.getItem('cts-favproj') || '[]'); } catch (e) { return S.ui.favProj || []; } }
+  A.favProjects = favProjects;
+  A.setFavProject = function (name, on) { var f = favProjects().filter(function (n) { return n !== name; }); if (on) f.push(name); S.ui.favProj = f; try { localStorage.setItem('cts-favproj', JSON.stringify(f)); } catch (e) { /* 保存できない環境では、開いている間だけ覚える */ } };
+  A.sortProjects = function (items) { var f = favProjects(); return items.filter(function (p) { return f.indexOf(p.name) >= 0; }).concat(items.filter(function (p) { return f.indexOf(p.name) < 0; })); };
+  A.projRow = function (p) {
+    var fav = favProjects().indexOf(p.name) >= 0;
+    return '<div class="md-projline"><button class="md-projitem" data-act="openProjName" data-arg="' + esc(p.name) + '" data-tip="' + esc(_t('このプロジェクトを開きます。CSV は要りません。')) + '">' + (fav ? '<i class="md-fav" aria-label="' + _t('お気に入り') + '">★</i>' : '') + '<b>' + esc(p.name) + '</b><span>' + esc(p.saved) + '</span></button>' +
+      '<button class="md-projmore" data-act="projMenu" data-arg="' + esc(p.name) + '" aria-label="' + esc(_t('「{0}」のメニュー', p.name)) + '" data-tip="' + esc(_t('お気に入り・端末に保存・削除')) + '">⋯</button></div>';
+  };
+  function projListHtml() {
+    var all = S.projList && S.projList.items ? A.sortProjects(S.projList.items) : []; if (!all.length) return '';
+    var many = all.length > 4, open = !many || S.ui.projOpen, show = open ? all : all.slice(0, 3);
+    return '<div class="md-projlist"><div class="md-sec-title">' + _t('保存したプロジェクト（{0} 件）', all.length) + '</div><div class="md-projrows">' + show.map(A.projRow).join('') + '</div>' +
+      (many ? '<button class="md-projtoggle" data-act="projToggle" aria-expanded="' + open + '">' + (open ? '△ ' + _t('たたむ') : '▽ ' + _t('すべて表示（ほか {0} 件）', all.length - 3)) + '</button>' : '') + '</div>';
+  }
   function dropHtml() {
-    var list = S.projList && S.projList.items && S.projList.items.length ? _t('<div class="md-projlist"><div class="md-sec-title">保存したプロジェクト</div>') + S.projList.items.slice(0, 8).map(function (p) {
-      return '<button class="md-projitem" data-act="openProjName" data-arg="' + esc(p.name) + _t('" data-tip="このプロジェクトを開きます。CSV は要りません。"><b>') + esc(p.name) + '</b><span>' + esc(p.saved) + '</span></button>';
-    }).join('') + (S.projList.items.length > 8 ? _t('<button class="md-link" data-act="openProject">ほかのプロジェクトを見る</button>') : '') + '</div>' : '';
+    var list = projListHtml();
     return '<div class="md-drop" id="md_drop">' + window.icon('csv', 56) + _t('<h1>ここに CSV ファイルをドロップ</h1><p>Google フォームの回答（スプレッドシートの「ファイル → ダウンロード → カンマ区切り形式（.csv）」）をそのまま入れられます。Excel ファイル（.xlsx）も、1 枚目のシートを読み込めます。1 行目が質問、2 行目以降が回答の表です。</p><div class="md-row"><button class="md-btn md-btn-primary" data-act="openCsv">ファイルを選ぶ</button><button class="md-btn" data-act="openUrl">Google スプレッドシートの URL から</button></div>{0}<p>データはこのパソコンの中だけで処理され、外部には送信されません。</p></div>', list);
   }
   // 数値の列：直した回答・読めない回答の件数と、確かめる画面へのボタン。数値として読める選択肢の列には切り替えのボタン
@@ -461,6 +476,12 @@
   }
   // 尺度得点の行：作り方（項目・逆転・平均か合計か）と、直す・消すボタン
   function compRow(x) {
+    if (x.comp.kind === 'cut') {
+      var s0 = A.v(x.comp.src), c0 = x.cats || [], HOW = { median: _t('中央値'), mean: _t('平均'), points: _t('指定した値') };
+      return '<tr class="md-comprow" data-varrow="' + x.col + '"><td class="num">' + x.col + '</td><td><input type="text" data-varlabel="' + x.col + '" value="' + esc(x.label) + '"></td><td class="q">' + esc(_t('「{0}」を{1}で分けた {2} 群', s0 ? s0.label : '?', HOW[x.comp.how] + (x.comp.how === 'points' ? _t('（{0}）', x.comp.breaks.join(_t('、'))) : ''), c0.length)) + '</td>' +
+        _t('<td>値で分けた群<br><button class="md-btn md-btn-sm" data-act="cutEdit" data-arg="{0}">直す</button> <button class="md-btn md-btn-sm" data-act="scoreDel" data-arg="{1}">消す</button></td>', x.col, x.col) +
+        '<td class="num">' + c0.reduce(function (a, k) { return a + (k.n || 0); }, 0) + '</td><td>' + esc(c0.map(function (k) { return k.v + ' ' + k.n; }).join(_t('、'))) + '</td></tr>';
+    }
     if (x.comp.kind === 'period') {
       var src = A.v(x.comp.src), cs = x.cats || [];
       return '<tr class="md-comprow" data-varrow="' + x.col + '"><td class="num">' + x.col + '</td><td><input type="text" data-varlabel="' + x.col + '" value="' + esc(x.label) + '"></td><td class="q">' + esc(_t('「{0}」の日時で分けた {1} 回', src ? src.label : '?', cs.length) + (x.comp.same ? _t('（同じ人たちが答えている）') : '')) + '</td>' +
@@ -870,13 +891,24 @@
     h += sec(_t('大きさ'), grid3(fText(_t('幅'), 'fig.w', { type: 'num' }), fText(_t('高さ'), 'fig.h', { type: 'num' }), fText(_t('棒の太さ (%)'), 'fig.barW', { type: 'num' })), fCheck(_t('文字や棒が重ならない大きさまで自動で広げる'), 'fig.fit'),
       hint(_t('図の右端・下端・右下の角をドラッグすると、その大きさに変わります。保存される画像は、画面に出ている形と大きさのままです。')));
     if (!heat && ['box', 'boxpt', 'violin', 'scatter', 'scatband', 'bubble', 'line', 'xline', 'cum', 'density', 'ecdf', 'qq', 'radar'].indexOf(kind) < 0) h += sec(_t('値のラベル'), '<div class="md-row">' + fCheck(_t('値のラベルを出す'), 'fig.labels') + '</div>',
-      grid2(fSelect(_t('書く内容'), 'fig.labelWhat', [['value', _t('軸と同じ値')], ['pct', _t('割合 (%)')], ['n', _t('人数（件数）')], ['both', _t('割合と人数の両方')]]), fText(_t('割合の小数の桁'), 'fig.labelDec', { type: 'num' })),
+      grid2(fSelect(_t('書く内容'), 'fig.labelWhat', [['value', _t('軸と同じ値')], ['pct', _t('割合 (%)')], ['n', _t('人数（件数）')], ['both', _t('割合と人数の両方')]]), fText(_t('割合の小数の桁'), 'fig.labelDec', { type: 'num' })), ['stack100', 'stack', 'strip', 'diverge'].indexOf(kind) >= 0 ? fCheck(_t('狭い所の値は棒の外に出す'), 'fig.labelOut') : '',
       hint(pie ? _t('「両方」にすると、割合と人数を 2 行で書きます。扇が小さくて入りきらないところは書きません。') : _t('「両方」にすると「45.0% (9)」のように書きます。人数の軸のときは「9 (45.0%)」です。入りきらないところは自動で省きます。')));
     var omit = st.labels ? Chart.render(m, st, S.P.settings.figLang).omitted : 0;      // 場所が足りずに省いた値のラベル
-    h += sec(_t('表示'), '<div class="md-row">' + (heat ? fCheck(_t('値のラベル'), 'fig.labels') : '') + fCheck(_t('人数 (n)'), 'fig.showN') + fCheck(_t('背景を透明にする'), 'fig.transparent') + '</div>',
+    h += sec(_t('表示'), '<div class="md-row">' + (heat ? fCheck(_t('値のラベル'), 'fig.labels') : '') + fCheck(_t('人数 (n)'), 'fig.showN') + fCheck(_t('背景を透明にする'), 'fig.transparent') + (sigOk(m, kind) ? fCheck(_t('有意差の印（*）'), 'fig.sig') : '') + '</div>',
+      sigOk(m, kind) ? hint(m.pairs ? _t('有意だった組み合わせだけを、かっこと * で示します。3 群以上は、多重比較の補正後の p 値を使います。') : m.catp ? _t('補正後の p 値が有意な項目の名前に * を付けます。') : _t('この解析では、有意な組み合わせがありません。')) : '',
       omit ? hint(_t('場所が足りないため、{0} か所の値のラベルを省いています。図を大きくするか、数値の文字を小さくしてください。', omit)) : '');
+    if (headOk(m, st, kind)) h += headSec(m, st);
     h += sec(_t('書式の使い回し'), _t('<div class="md-row"><button class="md-btn" data-act="figDefault" data-tip="文字・線・色・大きさの設定を、これから作る図の最初の状態にします。">これからの図の既定にする</button><button class="md-btn" data-act="figApplyAll" data-tip="文字・線・色・凡例・目盛りの設定を、すべての図にそろえます。">すべての図にそろえる</button><button class="md-btn" data-act="figReset">最初の状態に戻す</button></div>'));
     return h;
+  }
+  // 有意差の印を出せる図か（2 群の間のかっこ＝平均・箱ひげ、分類の名前の * ＝項目ごとに検定した解析）
+  function sigOk(m, k) { return !!m && (m.type === 'multi' && k !== 'panels' || m.type === 'prof' || m.type === 'box' && !m.coef && !m.paired && ['mean', 'meanbar', 'box', 'boxpt', 'violin'].indexOf(k) >= 0); }
+  // 項目の見出し：横向きの棒の、選んだ項目の上に太字の見出しを入れる（項目のまとまり、事前・事後の組など）
+  function headOk(m, st, k) { return !!m && (m.type === 'items' || m.type === 'freq' && !m.time || m.type === 'multi' || m.type === 'prof') && (['diverge', 'profdot', 'dotcmp'].indexOf(k) >= 0 || ['stack100', 'stack', 'group', 'bar', 'lollipop'].indexOf(k) >= 0 && st.orient !== 'v') && !!Chart.dimsOf(m, st).cat; }
+  function headSec(m, st) {
+    var o = Chart.ordered(m, st), cs = o[Chart.dimsOf(m, st).cat] || [], own = st.heads || {}, src = Object.keys(own).length ? own : (m.heads || {});
+    return '<details class="md-det"' + (Object.keys(own).length ? ' open' : '') + '><summary>' + _t('項目の見出し') + '</summary>' + cs.map(function (c, i) {
+      return '<label class="md-field"><span>' + esc(_t('「{0}」の上', c.length > 24 ? c.slice(0, 24) + '…' : c)) + '</span><input type="text" data-head="' + i + '" value="' + esc(src[c] || '') + '"></label>'; }).join('') + hint(_t('書いた項目の上に、太字の見出しが入ります。項目をまとまりに分けるときに使います。消すと見出しもなくなります。')) + '</details>';
   }
   // 色の節：「配色から選ぶ」か「系列ごとに選ぶ」かを選ぶ。初めは配色から選ぶ
   function colorSec(m, st, ser, cols, heat, pie) {

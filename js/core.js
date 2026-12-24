@@ -171,7 +171,8 @@
   function compDefs() {
     return compVars().map(function (x) {
       if (x.comp.kind === 'period') { var sv = v(x.comp.src); return { kind: 'period', col: x.col, name: x.label, src: x.comp.src, srcLabel: sv ? sv.label : '', breaks: x.comp.breaks, names: x.comp.names, same: !!x.comp.same }; }
-      return { col: x.col, name: x.label, method: x.comp.method, reverse: x.comp.reverse || [], items: x.comp.items.map(itemSlot).filter(Boolean) };
+      if (x.comp.kind === 'cut') return { kind: 'cut', col: x.col, name: x.label, src: x.comp.src, srcSlot: itemSlot(x.comp.src), how: x.comp.how, breaks: x.comp.breaks || [], names: x.comp.names };
+      return { col: x.col, name: x.label, method: x.comp.method, reverse: x.comp.reverse || [], items: x.comp.items.map(function (c) { return itemSlot(c); }).filter(Boolean) };
     });
   }
   // 無効回答とフラッグ：S.P.rowMarks[元のデータの行番号] = { x: 無効, f: フラッグ, note: 無効の理由 }
@@ -181,7 +182,7 @@
   // 無効回答を除いた後の人数を R に数え直してもらい、「回答の内訳」と数値の要約を書き換える
   async function refreshCounts() {
     if (!S.data) return;
-    var vs = S.P.vars.filter(function (x) { return !x.comp && (isCat(x) || x.type === 'numeric'); });
+    var vs = S.P.vars.filter(function (x) { return (!x.comp || x.comp.kind === 'cut') && (isCat(x) || x.type === 'numeric'); });
     var d = await apiData('/api/counts', { vars: vs.map(function (x) { return { col: x.col, type: x.type, delim: x.delim, fix: x.fix, unit: x.unit }; }) });
     if (!d || !d.ok) return;
     d.vars.forEach(function (r) {
@@ -335,6 +336,8 @@
   function buildReq(tab) {
     // 複数回答のクロス集計の図は、凡例に「グループに使った質問」の名前を初めから出す（一度だけ。外したいときは図の設定で外せる）
     if (tab.type === 'multi') (tab.figs || []).forEach(function (f) { if (!f.legTitleInit) { f.legTitle = true; f.legTitleInit = true; } });
+    // 設問ごとに群の行を並べる図は、項目の見出しが入る横向きを初めの形にする（一度だけ）
+    if (tab.type === 'freqmulti' && tab.slots.g && tab.slots.g.col) (tab.figs || []).forEach(function (f) { if (!f.headInit) { f.orient = 'h'; f.headInit = true; } });
     var d = def(tab.type), slots = {};
     d.slots.forEach(function (s) {
       var sl = tab.slots[s.id], onCats = sl.cats.filter(function (c) { return c.on; }).map(function (c) { return { label: c.label, values: [c.v] }; });
@@ -454,7 +457,7 @@
       });
       // 尺度得点の列は、元の列の番号を付け直して右に足し直す
       oldVars.filter(function (o) { return o.comp; }).sort(function (a, b) { return a.col - b.col; }).forEach(function (o) {
-        if (o.comp.kind === 'period') { if (!map[o.comp.src]) return; var nc2 = nv.length + 1, pv = clone(o); pv.col = nc2; pv.comp.src = map[o.comp.src]; map[o.col] = nc2; nv.push(pv); return; }
+        if (o.comp.kind === 'period' || o.comp.kind === 'cut') { if (!map[o.comp.src]) return; var nc2 = nv.length + 1, pv = clone(o); pv.col = nc2; pv.comp.src = map[o.comp.src]; map[o.col] = nc2; nv.push(pv); return; }
         var items = o.comp.items.map(function (c) { return map[c]; }).filter(Boolean); if (items.length < 2) return;
         var nc = nv.length + 1, cv = clone(o); cv.col = nc; cv.comp.items = items; cv.comp.reverse = (o.comp.reverse || []).map(function (c) { return map[c]; }).filter(Boolean);
         map[o.col] = nc; nv.push(cv);
@@ -593,7 +596,7 @@
 
   window.App = window.App || {};
   Object.assign(window.App, { theme: theme, setTheme: setTheme, baseProject: baseProject, customGet: customGet, customSet: customSet, defMode: defMode, setDefMode: setDefMode, applyDefaults: applyDefaults, loadUrl: loadUrl, sheetCsvUrl: sheetCsvUrl, xlsxIn: xlsxIn, compVars: compVars, compDefs: compDefs, errLog: errLog, clearErrLog: clearErrLog, logErr: logErr, S: S, MAX_TABS: MAX_TABS, TYPE_NAMES: TYPE_NAMES, $: $, esc: esc, clone: clone, toast: toast, busy: busy, api: api, apiData: apiData, zip: zip, safeName: safeName,
-    v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, numOpts: numOpts, autoNumeric: autoNumeric, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
+    v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, itemSlot: itemSlot, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, numOpts: numOpts, autoNumeric: autoNumeric, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
     buildReq: buildReq, markDirty: markDirty, schedule: schedule, scheduleAll: scheduleAll, syncResults: syncResults, commit: commit, undo: undo, redo: redo, fixSel: fixSel, tableDefaults: tableDefaults,
     pickFile: pickFile, saveBlob: saveBlob, baseName: baseName, loadCsv: loadCsv, handleFile: handleFile, newProject: newProject,
     saveProjectAs: saveProjectAs, listProjects: listProjects, openProjectByName: openProjectByName, exportProjectFile: exportProjectFile, projectJson: projectJson });

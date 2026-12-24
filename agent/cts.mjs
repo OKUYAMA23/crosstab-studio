@@ -11,7 +11,9 @@ import { start } from './engine.mjs';
 
 const args = process.argv.slice(2), cmd = args.shift();
 const opt = (k, d) => { const i = args.indexOf('--' + k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
-const DESCRIPTIVE = ['freq', 'freqmulti', 'numsum', 'timeline', 'textmine'];
+const DESCRIPTIVE = ['freq', 'freqmulti', 'numsum', 'timeline', 'textmine', 'table1'];
+const testing = a => a.options?.gof || a.options?.friedman || a.type === 'table1' && a.slots?.g != null && a.options?.test !== false;   // 集計の解析でも、検定を付けているか
+const OUTPUTS = { prj: 'アプリで開けるファイル（.prj）', pdf: '報告書（PDF）', docx: '報告書（Word）', figures: '図と表（ZIP）' };
 const one = s => String(s ?? '').replace(/\s+/g, ' ').trim(), cut = (s, n) => { s = one(s); return s.length > n ? s.slice(0, n) + '…' : s; };
 const stop = (msgs, code = 2) => { console.log('\n■ 中止しました。次を直してから、もう一度実行してください。\n' + [].concat(msgs).map(m => '- ' + m).join('\n')); process.exit(code); };
 
@@ -40,6 +42,17 @@ function personal(rows) {
     if (/氏名|お名前|(^|の)名前|メールアドレス|e-?mail|電話番号|住所|学籍番号|出席番号|生年月日|ユーザー名/i.test(h) && new Set(vs).size > 10) return { col: i + 1, header: one(h), why: '見出しが個人情報らしく、回答が人ごとに違う' };
     return null;
   }).filter(Boolean);
+}
+// 研究倫理の確認：1 つの回答の中の連絡先など（中身は出さず、行と列だけを知らせる）、配慮が要る設問、組み合わせると 1 人に絞れる回答
+function ethics(rows, pii) {
+  const P = new Set(pii.map(p => p.col)), L = [], body = rows.slice(1), hit = {};
+  const RE = [['メールアドレス', /[\w.+-]+@[\w-]+\.[\w.]+/], ['電話番号', /(^|\D)0\d{1,4}[-ー−(]\d{1,4}[-ー−)]\d{3,4}(\D|$)|(^|\D)0[789]0\d{8}(\D|$)/], ['SNS などの ID や URL', /https?:\/\/|(^|\s)@[A-Za-z0-9_.]{4,}|(LINE|ライン|インスタ|Twitter|X)\s*(の)?\s*ID/i], ['住所', /[都道府県].{1,8}[市区町村].{0,12}\d+(丁目|番|-)/], ['人の名前らしい書き方', /(さん|くん|ちゃん|先生|先輩)(が|に|は|と|の|も|を|から)/]];
+  body.forEach((r, i) => r.forEach((v, j) => { if (!v || P.has(j + 1)) return; RE.forEach(([k, re]) => { if (re.test(v.normalize('NFKC'))) (hit[k + '|' + (j + 1)] ||= []).push(i + 1); }); }));
+  Object.entries(hit).forEach(([k, q]) => { const [w, j] = k.split('|'); L.push(`列 ${j}：${w}が書かれた可能性のある回答 ${q.length} 件（行 ${q.slice(0, 12).join(', ')}${q.length > 12 ? ' …' : ''}）`); });
+  rows[0].forEach((h, j) => { if (/病気|病歴|持病|障害|障がい|診断|服薬|宗教|信仰|国籍|人種|民族|性的指向|性自認|いじめ|虐待|犯罪|逮捕|自殺|自傷|年収|世帯収入|家計|成績|偏差値/.test(h)) L.push(`列 ${j + 1}「${cut(h, 30)}」：配慮が要る内容の設問（法律上の要配慮個人情報に当たることがある）`); });
+  const at = rows[0].map((h, j) => /学年|性別|年齢|年代|学級|クラス|(^|\D)組|学科|コース|部活|出身|職業|学校名|居住|市町村/.test(h) && new Set(body.map(r => r[j])).size > 1 && !P.has(j + 1) ? j : -1).filter(j => j >= 0).slice(0, 4);
+  if (at.length > 1) { const c = {}; body.forEach(r => { const k = at.map(j => r[j]).join('\u001f'); c[k] = (c[k] || 0) + 1; }); const one1 = Object.values(c).filter(n => n === 1).length; if (one1) L.push(`属性の組み合わせ（列 ${at.map(j => j + 1).join('・')}）が 1 人しかいない回答 ${one1} 件。校内で配るときは、だれの回答か分かるおそれがある`); }
+  return L;
 }
 function numValues(x, rows) {
   const map = new Map((x.clean?.fixed || []).map(f => [String(f.raw).trim(), f.val]));
@@ -79,6 +92,9 @@ async function inspect(file, text) {
     if (/^列\d+$/.test(h)) console.log('    注意: 見出しがない列。設問の内容が分からないので、解析に使わず人に確認する');
   }
   if (pii.length) console.log(`\n個人情報の可能性がある列: ${pii.map(p => p.col).join(', ')} → plan の maskColumns（空欄にして保存）か keepColumns（そのまま残す）に必ず入れる`);
+  const eth = ethics(rows, pii);
+  console.log('\n■ 研究倫理の確認（機械で分かる範囲。返事に回答の中身を書かない）'); if (pii.length) console.log('- 個人情報らしい列：' + pii.map(p => `列 ${p.col}「${cut(p.header, 30)}」`).join('、')); eth.forEach(s => console.log('- ' + s)); if (!pii.length && !eth.length) console.log('- 機械では見つからなかった');
+  const tx = e.CTS.columns().filter(c => !P.has(c.col) && (c.type === 'text' || c.type === 'nominal' && c.options?.length > 15)).map(c => c.col); if (tx.length) console.log(`- 自由記述の列 ${tx.join(', ')} は、--text 列番号 で全部読んで、名前や事情が分かる回答がないかを自分で確かめる`);
   e.close(); process.exit(0);
 }
 
@@ -91,12 +107,13 @@ async function catalog(id) {
 }
 
 // ---------------- run
-const TOP = ['csv', 'title', 'questions', 'columns', 'maskColumns', 'keepColumns', 'maskCells', 'flagRows', 'invalidRows', 'invalidRowsApprovedByUser', 'analyses', 'notes', 'lang'];
+const TOP = ['csv', 'title', 'questions', 'columns', 'newColumns', 'outputs', 'maskColumns', 'keepColumns', 'maskCells', 'flagRows', 'invalidRows', 'invalidRowsApprovedByUser', 'analyses', 'notes', 'lang'];
 const AN = ['type', 'slots', 'options', 'choices', 'reverse', 'name', 'figure', 'inReport', 'holmGroup', 'question', 'reason', 'kind', 'changeReason'];
 const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
 const refs = v => Array.isArray(v) ? v.flatMap(refs) : v && typeof v === 'object' ? refs('column' in v ? v.column : Object.values(v)) : [String(v)];
 const sigOf = plan => a => { const used = refs(a.slots || {}), cols = (plan.columns || []).filter(c => used.includes(String(c.column)) && (c.type || c.order || c.scoring)).map(c => ({ c: String(c.column), t: c.type, o: c.order, s: c.scoring }));
-  return crypto.createHash('md5').update(JSON.stringify(canon({ t: a.type, s: a.slots, o: a.options || {}, c: a.choices || {}, r: a.reverse || [], cols }))).digest('hex').slice(0, 10); };
+  const nw = (plan.newColumns || []).filter(c => used.includes(String(c.name)) || (plan.newColumns || []).some(d => d.source === c.name && used.includes(String(d.name))));
+  return crypto.createHash('md5').update(JSON.stringify(canon({ t: a.type, s: a.slots, o: a.options || {}, c: a.choices || {}, r: a.reverse || [], cols, ...(nw.length ? { nw: nw.map(({ reason, ...z }) => z) } : {}) }))).digest('hex').slice(0, 10); };
 const pfmt = p => p == null ? '–' : p < 0.001 ? '< 0.001' : p.toFixed(3);
 
 // ---------------- 図の指定（figure）。合わない指定があっても止めない。使えるものに置き換え、何が違うかを warn に残して、あとで人に伝える
@@ -140,14 +157,16 @@ function check(plan) {
   qs.forEach((q, i) => { if (!q.id || !q.text) er.push(`questions[${i}] に id と text を書いてください。`); if (q.from !== 'user') er.push(`questions[${i}]（${q.id}）は from: "user" だけを受け付けます。調べたいことは人が書いたものだけを入れ、AI が思いついた問いは入れません。`); });
   if ((plan.invalidRows || []).length && plan.invalidRowsApprovedByUser !== true) er.push('invalidRows（回答の除外）は、人が了承した場合だけ使えます。了承済みなら invalidRowsApprovedByUser: true を書き、そうでなければ flagRows（印だけ）にしてください。');
   (plan.columns || []).forEach((c, i) => { if (c.column == null) er.push(`columns[${i}] に column（列番号）を書いてください。`); if ((c.type || c.order || c.scoring) && !c.reason) er.push(`columns[${i}]：種類・並び・配点を変えるときは reason（理由）を書いてください。`); });
+  (plan.newColumns || []).forEach((c, i) => { if (!['score', 'cut'].includes(c.kind) || !c.name) er.push(`newColumns[${i}] に kind（score か cut）と name を書いてください。`); if (!c.reason) er.push(`newColumns[${i}]（${c.name}）に reason（この列を作る理由）を書いてください。`); });
+  if (plan.outputs !== undefined && (!Array.isArray(plan.outputs) || !plan.outputs.length || plan.outputs.some(o => !OUTPUTS[o]))) er.push(`outputs は、${Object.keys(OUTPUTS).join('、')} から 1 つ以上を選んでください。例：["prj", "pdf"]`);
   (plan.analyses || []).forEach((a, i) => {
     const at = `analyses[${i}]（${a.type}）`;
     Object.keys(a).filter(k => !AN.includes(k)).forEach(k => er.push(`${at} に「${k}」という項目はありません。`));
     if (!a.name || a.name.length > 40) er.push(`${at} に name（報告書の見出しと図の題。40 字以内。例：Q1 運動部と文化部の金額の比較）を書いてください。`);
     if (!a.reason) er.push(`${at} に reason（この解析を選んだ理由）を書いてください。`);
-    if (!qs.length && (!DESCRIPTIVE.includes(a.type) || a.options?.gof || a.options?.friedman)) er.push(`${at}：調べたいこと（questions）がないので検定はできません。集計（${DESCRIPTIVE.join(', ')}）だけを行い、検定の候補は人に提案してください。`);
+    if (!qs.length && (!DESCRIPTIVE.includes(a.type) || testing(a))) er.push(`${at}：調べたいこと（questions）がないので検定はできません。集計（${DESCRIPTIVE.join(', ')}）だけを行い、検定の候補は人に提案してください。`);
     if (!['confirmatory', 'exploratory', 'descriptive'].includes(a.kind)) er.push(`${at} の kind は confirmatory（調べたいことに答える検定）、exploratory（探索的）、descriptive（集計）のどれかです。`);
-    if (a.kind === 'descriptive' && !(DESCRIPTIVE.includes(a.type) || ['alpha', 'factor', 'ca'].includes(a.type)) || a.kind === 'descriptive' && (a.options?.gof || a.options?.friedman)) er.push(`${at} は検定なので descriptive にはできません。confirmatory か exploratory にするか、検定が要らないなら ${DESCRIPTIVE.join('・')} を使ってください（群ごとの割合の表と図は、mwu・kw・chisq の結果にも付きます）。`);
+    if (a.kind === 'descriptive' && !(DESCRIPTIVE.includes(a.type) || ['alpha', 'factor', 'ca'].includes(a.type)) || a.kind === 'descriptive' && testing(a)) er.push(`${at} は検定なので descriptive にはできません。confirmatory か exploratory にするか、検定が要らないなら ${DESCRIPTIVE.join('・')} を使ってください（群ごとの割合の表と図は、mwu・kw・chisq の結果にも付きます）。`);
     if (a.kind === 'confirmatory' && !qs.some(q => q.id === a.question)) er.push(`${at} は confirmatory なので、question に調べたいことの id を書いてください。`);
   });
   return er;
@@ -170,6 +189,7 @@ async function run(planFile, out) {
   if (mask.length || cells.length) data = new TextEncoder().encode(toCsv(rows.map((r, i) => i ? r.map((c, j) => mask.includes(j + 1) || cells.some(q => q.row === i && q.column === j + 1) ? '' : c) : r)));
   await CTS.load(data, name);
   for (const c of plan.columns || []) { try { await CTS.setColumn(c.column, c); } catch (x) { er.push(`columns の列 ${c.column}: ${x.message}`); } }
+  for (const c of plan.newColumns || []) { try { const { reason, ...z } = c; c.made = await CTS.addColumn(z); } catch (x) { er.push(`newColumns（${c.name}）: ${x.message}`); } }
   const marks = k => (plan[k] || []).map(r => typeof r === 'number' ? { row: r } : r);
   try { for (const r of marks('flagRows')) await CTS.markFlag([r.row]); for (const r of marks('invalidRows')) await CTS.markInvalid([r.row], r.note); } catch (x) { er.push(x.message); }
   App.commit(() => { App.S.P.title = String(plan.title); App.S.P.purpose = (plan.questions || []).map(q => /^(仮説|問い?|Q|RQ|H)\s*\d/i.test(q.text) ? q.text : `${q.id}：${q.text}`).join('\n'); App.S.P.remarks = (plan.notes || []).join('\n'); }, { quiet: true });
@@ -186,7 +206,15 @@ async function run(planFile, out) {
 
   // ---- 保存
   const base = path.join(out, path.basename(name).replace(/\.[^.]+$/, '')), save = async (f, b) => fs.writeFileSync(f, typeof b === 'string' ? b : Buffer.from(await b.arrayBuffer()));
-  const prj = CTS.prj(); await save(base + '.prj', prj); await save(base + '_報告書.pdf', await CTS.pdf()); await save(base + '_報告書.docx', await CTS.docx());
+  const want = new Set(plan.outputs || ['prj', 'pdf']), OLD = ['.prj', '_報告書.pdf', '_報告書.docx', '_図表.zip']; OLD.forEach(x => fs.rmSync(base + x, { force: true }));
+  const prj = CTS.prj(); await save(base + '.prj', prj); if (want.has('pdf')) await save(base + '_報告書.pdf', await CTS.pdf()); if (want.has('docx')) await save(base + '_報告書.docx', await CTS.docx());
+  if (want.has('figures')) {                              // 図（印刷にも使える大きさの PNG）と、表（CSV）
+    const zf = [], sn = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40), csv = t => '\ufeff' + [[t.caption], ...t.rows].concat(t.note ? [[t.note]] : []).map(r => r.map(c => /[",\r\n]/.test(c) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\r\n') + '\r\n';
+    for (const [i, t] of items.entries()) { const tb = App.tabById(t.id), r = App.S.results[t.id], nm = String(i + 1).padStart(2, '0') + '_' + sn(tb.name); if (!r?.ok) continue;
+      for (let k = 0; k < tb.figs.length; k++) try { const f = await CTS.figure(t.id, k, { scale: 3 }); zf.push({ name: `図/${nm}${tb.figs.length > 1 ? '_' + (k + 1) : ''}.png`, data: new Uint8Array(Buffer.from(f.base64, 'base64')) }); } catch {}
+      App.tablesOf(tb, r).forEach((x, k) => zf.push({ name: `表/${nm}_${k + 1}.csv`, data: new TextEncoder().encode(csv(x)) })); }
+    await save(base + '_図表.zip', await App.zip(zf, 'application/zip'));
+  }
   const fdir = path.join(out, '確認用の図'); fs.rmSync(fdir, { recursive: true, force: true }); fs.mkdirSync(fdir);
   for (const [i, t] of items.entries()) for (let k = 0; k < App.tabById(t.id).figs.length; k++) { try { const f = await CTS.figure(t.id, k, { scale: 1.5 }); fs.writeFileSync(path.join(fdir, `${String(i + 1).padStart(2, '0')}_図${k + 1}.png`), Buffer.from(f.base64, 'base64')); } catch {} }
 
@@ -194,7 +222,7 @@ async function run(planFile, out) {
   await App.handleFile(new File([fs.readFileSync(base + '.prj')], path.basename(base) + '.prj'));
   const res2 = await CTS.wait(600000), key = r => JSON.stringify([r.ok, r.p, r.pAdjusted, r.n, r.headline, r.report, r.tables]), bad = res.filter((r, i) => !res2[i] || key(r) !== key(res2[i]));
   const nIn = CTS.columns().length === columns.length && res2.length === res.length;
-  const okAll = !bad.length && nIn;
+  const okAll = !bad.length && nIn; if (!want.has('prj')) fs.rmSync(base + '.prj', { force: true });   // 照合のために作っただけのとき
 
   // ---- 記録と判断メモ（数値はすべてアプリの出力から入れる。AI の文は理由の欄だけ）
   const now = new Date().toISOString();
@@ -211,6 +239,7 @@ async function run(planFile, out) {
   if (items.some(t => t.figWarn.length)) L.push('## 図の指定どおりにならなかった所', '', ...items.flatMap((t, i) => t.figWarn.map(w => `- ${i + 1}. ${by(t.id).name}：${w}`)), '');
   L.push('## データの扱い', '');
   (plan.columns || []).forEach(c => { const w = []; if (c.type) w.push(`種類を「${TYPE[c.type]}」にした`); if (c.label) w.push(`表示名を「${c.label}」にした`); if (c.order) w.push('選択肢の並びを変えた'); if (c.scoring) w.push('配点を変えた'); L.push(`- 列 ${c.column}「${cut(rows[0][c.column - 1], 40)}」：${w.join('、')}${c.reason ? `（理由：${c.reason}）` : ''}`); });
+  (plan.newColumns || []).forEach(c => L.push(`- 列「${c.name}」を作った：${c.kind === 'score' ? `${(c.items || []).join('・')} の${c.method === 'sum' ? '合計' : '平均'}` : `「${c.source}」を${{ median: '中央値', mean: '平均', points: (c.points || []).join('、') }[c.by]}で分けた（人数：${(c.made?.counts || []).join(' / ')}）`}（理由：${c.reason}）`));
   if (mask.length) L.push(`- 個人情報の可能性があるため、空欄にして保存した：${mask.map(m => `列 ${m}「${cut(rows[0][m - 1], 30)}」`).join('、')}`); if (keep.length) L.push(`- 個人情報の可能性があるが、そのまま残した：${keep.map(col).join('、')}`);
   cells.forEach(c => L.push(`- 行 ${c.row}、列 ${c.column} の回答を空欄にして保存した（理由：${c.reason}）`));
   marks('invalidRows').forEach(r => L.push(`- 行 ${r.row} を除外した（人の了承あり）${r.note ? '：' + r.note : ''}`)); if (!marks('invalidRows').length) L.push('- 除外した行はない'); L.push('');
@@ -229,7 +258,7 @@ async function run(planFile, out) {
   const long = columns.filter(c => c.label.length > 25 && items.some(t => JSON.stringify(t.a.slots).match(new RegExp(`(^|\\D)${c.col}(\\D|$)`))));
   if (long.length) console.log('\n★ 表示名が長く、表の題や図の文字がはみ出すおそれのある列: ' + long.map(c => c.col).join(', ') + ' → columns で短い label を付けて実行し直す');
   console.log(`\n照合（.prj を開き直して再計算）: ${okAll ? '一致' : '★不一致 ' + bad.map(r => r.name).join('、')}`);
-  console.log('保存先: ' + out + '\n' + fs.readdirSync(out).map(f => '  ' + f).join('\n') + '\n次にすること: 「確認用の図」の画像をすべて開いて、文字の重なり・切れがないかを見る');
+  console.log('保存先: ' + out + '\n' + fs.readdirSync(out).map(f => '  ' + f).join('\n') + '\n人に渡すもの: ' + [...want].map(k => OUTPUTS[k]).join('、') + '\n次にすること: 「確認用の図」の画像をすべて開いて、文字の重なり・切れがないかを見る');
   e.close(); process.exit(failN.length ? 3 : okAll ? 0 : 4);
 }
 

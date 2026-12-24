@@ -43,6 +43,10 @@ rx_filter <- function(f) {
 rx_computed <- function(defs, numcols) {
   out <- character(0)
   for (d in defs) {
+    if (identical(d$kind, "cut")) {
+      out <- c(out, "", sprintf(tr_("# 「%s」は、アプリで「%s」の値を分けて作った列です（データの %d 列目に入っています）。区切り：%s（この値以上が上の群）"), rx_cmt(d$name), rx_cmt(d$srcSlot$label), as.integer(d$col), paste(CUTS[[as.character(as.integer(d$col))]], collapse = ", ")))
+      next
+    }
     if (identical(d$kind, "period")) {
       out <- c(out, "", sprintf(tr_("# 「%s」は、アプリで「%s」の日時から作った回の列です（データの %d 列目に入っています）。区切り：%s"), rx_cmt(d$name), rx_cmt(d$srcLabel %||% ""), as.integer(d$col), rx_cmt(paste(unlist(d$breaks), collapse = ", "))))
       next
@@ -74,7 +78,7 @@ rx_analysis <- function(req, res, numcols) {
       if (identical(s$a$type, "multi")) add("  ok <- !is.na(a[, 1]); print(colSums(a[ok, , drop = FALSE])); print(round(100 * colMeans(a[ok, , drop = FALSE]), 1))")
       else { add(tr_("  tab <- table(a); print(cbind(人数 = tab, 割合 = round(100 * prop.table(tab), 1)))"))
         if (isTRUE(o$gof)) add(tr_("  print(chisq.test(tab))                         # 適合度検定（すべての選択肢が同じ割合か）")) } },
-    freqmulti = { add(rx_items("X", s$items, numcols)); add("  print(apply(X, 2, function(x) table(factor(x, levels = sort(unique(c(X)), decreasing = TRUE)))))")
+    freqmulti = if (!is.null(s$g)) { v("g", s$g); add(rx_items("X", s$items, numcols)); add("  for (j in colnames(X)) { cat(j, \"\\n\"); print(table(g, factor(X[, j], levels = sort(unique(c(X)), decreasing = TRUE)))) }") } else { add(rx_items("X", s$items, numcols)); add("  print(apply(X, 2, function(x) table(factor(x, levels = sort(unique(c(X)), decreasing = TRUE)))))")
       if (isTRUE(o$friedman)) add(tr_("  m <- X[complete.cases(X), , drop = FALSE]; print(friedman.test(m)); cat(\"Kendall の W =\", friedman.test(m)$statistic / (nrow(m) * (ncol(m) - 1)), \"\\n\")")) },
     chisq = { v("a", s$a); v("b", s$b); add(tab2, sprintf("  ct <- chisq.test(tab, correct = %s); print(ct)", if (isTRUE(o$yates)) "TRUE" else "FALSE"),
       tr_("  cat(\"Cramér の V =\", sqrt(unname(suppressWarnings(chisq.test(tab, correct = FALSE))$statistic) / (sum(tab) * (min(dim(tab)) - 1))), \"\\n\")"),
@@ -116,7 +120,7 @@ rx_analysis <- function(req, res, numcols) {
           sprintf("  print(factanal(covmat = cor(X), factors = nf, n.obs = nrow(X), rotation = if (nf > 1) %s else \"none\"), cutoff = 0)", rx_s(o$rotation %||% "promax"))) },
     ca = { v("a", s$a); v("b", s$b); add(tab2, "  P <- tab / sum(tab); r <- rowSums(P); cc <- colSums(P); Z <- (P - outer(r, cc)) / sqrt(outer(r, cc))",
       tr_("  sv <- svd(Z)$d; print(round(rbind(固有値 = sv^2, 寄与率 = 100 * sv^2 / sum(sv^2)), 4)[, seq_len(min(dim(tab)) - 1), drop = FALSE])")) },
-    cfa = { ids <- Filter(function(id) !is.null(s[[id]]) && length(unlist(s[[id]]$cols)), c("f1", "f2", "f3", "f4"))
+    cfa = { ids <- Filter(function(id) !is.null(s[[id]]) && length(unlist(s[[id]]$cols)), paste0("f", 1:8))
       for (k in seq_along(ids)) add(rx_items(paste0("F", k), s[[ids[k]]], numcols))
       add(sprintf("  X <- cbind(%s); colnames(X) <- paste0(\"x\", seq_len(ncol(X))); X <- X[complete.cases(X), , drop = FALSE]", paste0("F", seq_along(ids), collapse = ", ")))
       nn <- vapply(ids, function(id) length(unlist(s[[id]]$cols)), 1L); idx <- split(seq_len(sum(nn)), rep(seq_along(nn), nn))
@@ -126,6 +130,20 @@ rx_analysis <- function(req, res, numcols) {
           "    print(lavaan::fitMeasures(fit, c(\"chisq\", \"df\", \"pvalue\", \"cfi\", \"tli\", \"rmsea\", \"rmsea.ci.lower\", \"rmsea.ci.upper\", \"srmr\")))",
           "    print(lavaan::standardizedSolution(fit)[lavaan::standardizedSolution(fit)$op == \"=~\", ])",
           tr_("  } else cat(\"確認的因子分析の計算し直しには、パッケージ lavaan が必要です（install.packages(\\\"lavaan\\\")）。\\n\")")) },
+    table1 = { xs <- s$items$vars; if (!is.null(s$g)) v("g", s$g) else add("  g <- factor(rep(\"all\", nrow(dd)))")
+      for (z in xs) { mt <- identical(z$type, "multi"); v("a", z, FALSE)
+        if (identical(z$type, "numeric")) add("  print(tapply(a, g, function(x) c(mean = mean(x, na.rm = TRUE), sd = sd(x, na.rm = TRUE))))", if (!is.null(s$g) && isTRUE(o$test %||% TRUE)) "  print(if (nlevels(droplevels(g[!is.na(a)])) == 2) t.test(a ~ g) else oneway.test(a ~ g))")
+        else if (mt) add("  print(apply(a, 2, function(x) tapply(x, g, sum, na.rm = TRUE)))")
+        else add("  print(table(a, g))", if (!is.null(s$g) && isTRUE(o$test %||% TRUE)) { if (identical(z$type, "ordinal")) sprintf("  a <- score(a%s); print(if (nlevels(droplevels(g[!is.na(a)])) == 2) wilcox.test(a ~ g, exact = FALSE) else kruskal.test(a, g))", rx_pts(z)) else "  tb <- table(droplevels(a), g); tb <- tb[, colSums(tb) > 0]; print(if (any(outer(rowSums(tb), colSums(tb)) / sum(tb) < 5)) fisher.test(tb, workspace = 2e6) else chisq.test(tb, correct = FALSE))" }) } },
+    comptab = { xs <- s$items$vars; v("g", s$g); add("  p <- c()")
+      for (k in seq_along(xs)) { v("y", xs[[k]], TRUE); mn <- identical(o$how, "mean") || (!identical(o$how, "rank") && identical(xs[[k]]$type, "numeric"))
+        add("  two <- nlevels(droplevels(g[!is.na(y) & !is.na(g)])) == 2", if (mn) "  r <- if (two) t.test(y ~ g) else oneway.test(y ~ g)" else "  r <- if (two) wilcox.test(y ~ g, exact = FALSE) else kruskal.test(y, g)",
+            sprintf("  cat(%s, \"\\n\"); print(rbind(mean = tapply(y, g, mean, na.rm = TRUE), sd = tapply(y, g, sd, na.rm = TRUE))); cat(\"statistic =\", r$statistic, \" p =\", r$p.value, \"\\n\"); p[%d] <- r$p.value", rx_s(xs[[k]]$label), k)) }
+      add(tr_("  cat(\"ホルム法で補正した p：\", p.adjust(p, \"holm\"), \"\\n\")")) },
+    cormat = { xs <- s$items$vars; nms <- paste0("x", seq_along(xs)); for (k in seq_along(xs)) v(nms[k], xs[[k]], TRUE)
+      add(sprintf("  X <- cbind(%s)", paste(nms, collapse = ", ")), if (isTRUE(o$listwise)) "  X <- X[complete.cases(X), , drop = FALSE]",
+          sprintf("  print(round(cor(X, use = \"pairwise.complete.obs\", method = %s), 3))", rx_s(o$method %||% "pearson")),
+          sprintf("  print(outer(1:ncol(X), 1:ncol(X), Vectorize(function(i, j) if (i == j) NA else suppressWarnings(cor.test(X[, i], X[, j], method = %s, exact = FALSE))$p.value)))", rx_s(o$method %||% "pearson"))) },
     reg = , logit = { xs <- s$x$vars; nms <- paste0("x", seq_along(xs))
       if (identical(t, "reg")) v("y", s$y, TRUE) else { v("y", s$y); add(tr_("  y <- as.numeric(y == levels(y)[1])           # 先頭の選択肢になるか（1 / 0）")) }
       for (k in seq_along(xs)) v(nms[k], xs[[k]], !identical(xs[[k]]$type, "nominal"))

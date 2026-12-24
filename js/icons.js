@@ -16,6 +16,8 @@
     redo: '<path d="M21 6l6 6-6 6"/><path d="M27 12H14a8 8 0 000 16h6"/>',
     // 日時で回に分ける：時計と、その下で 2 つに分かれた帯
     period: '<circle cx="16" cy="11" r="7.5" fill="' + W + '"/><path d="M16 7v4l3 2"/><rect x="3" y="22" width="12" height="6" fill="' + G + '"/><rect x="17" y="22" width="12" height="6" fill="' + Y + '"/>',
+    // 値で群に分ける：分布の山を縦の線で 2 つに分ける
+    cut: '<path d="M4 26c6 0 6-16 12-16s6 16 12 16z" fill="' + G + '"/><path d="M4 26h24"/><path d="M16 4v24" stroke="#C00000" stroke-width="2" stroke-dasharray="4 3"/>',
     add: sheet + '<circle cx="24" cy="23" r="6.5" fill="' + W + '" stroke="' + ADD + '"/><path d="M24 19.5v7M20.5 23h7" stroke="' + ADD + '" stroke-width="2.2"/>',
     dup: '<rect x="4" y="4" width="17" height="17" fill="' + W + '"/><rect x="11" y="11" width="17" height="17" fill="' + G + '"/>',
     del: sheet + '<path d="M19 18l9 9M28 18l-9 9" stroke="' + DEL + '" stroke-width="2.4"/>',
@@ -59,6 +61,8 @@
     k_bar: '<rect x="6" y="9" width="5" height="18" fill="' + G + '"/><rect x="13.5" y="15" width="5" height="12" fill="' + G + '"/><rect x="21" y="20" width="5" height="7" fill="' + G + '"/><path d="M3 27h26"/>',
     k_box: '<path d="M10 4v5M10 21v6M7 4h6M7 27h6M22 8v5M22 23v4M19 8h6M19 27h6"/><rect x="6" y="9" width="8" height="12" fill="' + G + '"/><path d="M6 14h8"/><rect x="18" y="13" width="8" height="10" fill="' + G + '"/><path d="M18 19h8"/>',
     k_pie: '<circle cx="16" cy="16" r="11" fill="' + W + '"/><path d="M16 16V5a11 11 0 0110.400 14.500z" fill="#5F7D6C"/><path d="M16 16l10.400 3.500A11 11 0 0110 25.200z" fill="' + G + '"/>',
+    k_profdot: '<path d="M7 4v24M9 10h12M12 21h14"/><circle cx="14" cy="10" r="2.8" fill="' + G + '"/><circle cx="20" cy="21" r="2.8" fill="#5F7D6C"/>',
+    k_profline: axes + '<path d="M9 19l6-7 5 5 6-9"/><path d="M9 23l6-3 5 2 6-6" stroke-dasharray="3 2"/><circle cx="15" cy="12" r="2" fill="' + G + '"/><circle cx="20" cy="17" r="2" fill="' + G + '"/>',
     k_mean: axes + '<path d="M12 8v12M10 8h4M10 20h4M21 12v10M19 12h4M19 22h4"/><circle cx="12" cy="14" r="2.6" fill="' + G + '"/><circle cx="21" cy="17" r="2.6" fill="' + G + '"/>',
     k_line: axes + '<path d="M8 21l5-6 5 3 4-8 5 2" stroke-width="2"/><circle cx="13" cy="15" r="1.6" fill="#1E5C3A"/><circle cx="18" cy="18" r="1.6" fill="#1E5C3A"/><circle cx="22" cy="10" r="1.6" fill="#1E5C3A"/>',
     k_hist: axes + '<rect x="8" y="17" width="4" height="9" fill="' + G + '"/><rect x="12" y="10" width="4" height="16" fill="' + G + '"/><rect x="16" y="7" width="4" height="19" fill="' + G + '"/><rect x="20" y="13" width="4" height="13" fill="' + G + '"/><rect x="24" y="20" width="3" height="6" fill="' + G + '"/>',

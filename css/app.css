@@ -268,11 +268,14 @@ body.md-resizing-e, body.md-resizing-e * { cursor: ew-resize !important; } body.
 .md-sheet:disabled { color: var(--t-6f8a7b); cursor: default; background: transparent; }
 /* ---- プロジェクトの一覧 */
 .md-projlist { width: 460px; max-width: 90%; text-align: left; margin-top: 6px; }
-.md-projitem { display: flex; width: 100%; gap: 12px; align-items: baseline; border: 1px solid var(--rule-l); border-bottom-width: 0; background: #FFF; padding: 7px 10px; cursor: pointer; color: var(--ink-ui); text-align: left; }
-.md-projitem:last-of-type { border-bottom-width: 1px; }
+.md-projrows { border: 1px solid var(--rule-l); }
+.md-projline { display: flex; align-items: stretch; background: #FFF; } .md-projline + .md-projline { border-top: 1px solid var(--rule-l); }
+.md-projitem { display: flex; flex: 1; min-width: 0; gap: 10px; align-items: baseline; border: 0; background: #FFF; padding: 7px 10px; cursor: pointer; color: var(--ink-ui); text-align: left; }
 .md-projitem:hover { background: var(--hover); color: var(--ink-ui); }
 .md-projitem b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); } .md-projitem span { color: var(--ink-sub); white-space: nowrap; }
-.md-projrow { display: flex; align-items: center; gap: 8px; } .md-projrow .md-aitem { flex: 1; }
+.md-fav { font-style: normal; color: var(--accent, var(--t-1e5c3a)); }
+.md-projmore { border: 0; border-left: 1px solid var(--rule-l); background: #FFF; width: 40px; cursor: pointer; font-size: 16px; color: var(--ink-ui); } .md-projmore:hover { background: var(--hover); color: var(--ink-ui); }
+.md-projtoggle { width: 100%; border: 1px solid var(--rule-l); border-top: 0; background: #FFF; padding: 7px 10px; cursor: pointer; color: var(--ink-ui); } .md-projtoggle:hover { background: var(--hover); color: var(--ink-ui); }
 .md-danger { color: #C00000; } .md-danger:hover { color: #C00000; }
 /* ---- 進行の表示（0.4 秒を超える処理で出す。10 秒を超えても動き続けていることが見える） */
 .md-busy { position: fixed; right: 16px; top: 38px; z-index: 2700; background: #FFF; border: 1px solid var(--rule-d); box-shadow: 0 2px 8px rgba(31,64,48,.2); padding: 8px 14px 12px; display: none; color: var(--ink-ui); min-width: 250px; max-width: 360px; overflow: hidden; }

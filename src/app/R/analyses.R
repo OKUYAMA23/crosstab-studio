@@ -140,6 +140,7 @@ an_freqmulti <- function(df, req) {
       } else tienote <- trf("同じ順位を複数の項目に付けた回答が %d 件あります（順位の並べ替えになっていない回答）。除くときは、オプションの「同順位を含む回答を除く」を選んでください。", sum(tie))
     }
   } else if (isTRUE(opt(req, "excltie", FALSE))) tienote <- tr_("選択肢が「1 位」「2 位」…の順位ではないため、「同順位を含む回答を除く」は使っていません。")
+  if (!is.null(req$slots$g)) return(freqmulti_group(df, req, it, tienote))
   cnt <- t(vapply(it$F, function(f) as.integer(table(f)), integer(length(it$lev))))
   if (length(it$lev) == 1) cnt <- matrix(cnt, ncol = 1)
   dimnames(cnt) <- list(it$names, it$lev)
@@ -179,8 +180,26 @@ an_freqmulti <- function(df, req) {
   res$report <- txt
   finish(res, alpha)
 }
+# 設問 × グループ（事前・事後など）：設問ごとに、群の行を並べる
+freqmulti_group <- function(df, req, it, tienote) {
+  sg <- req$slots$g; alpha <- opt(req, "alpha", 0.05); g <- droplevels(slot_factor(df, sg)); L <- levels(g); k <- it$k
+  if (as.integer(sg$col) %in% as.integer(unlist(req$slots$items$cols))) stop_user(tr_("グループにした設問が、比べる設問にも入っています。どちらかから外してください。"))
+  if (length(L) < 2) stop_user(tr_("比較するには、"), q(sg$label), tr_("に回答のある群が 2 つ以上必要です。"))
+  cnt <- do.call(rbind, lapply(it$F, function(f) unclass(table(g, f)))); keys <- paste0(rep(it$names, each = length(L)), tr_("："), rep(L, k)); dimnames(cnt) <- list(keys, it$lev)
+  if (any(rowSums(cnt) == 0)) stop_user(tr_("回答のない組み合わせがあります（"), paste(keys[rowSums(cnt) == 0], collapse = tr_("、")), tr_("）。その設問か群を外してください。"))
+  tab <- as.table(cnt[, colSums(cnt) > 0, drop = FALSE]); rp <- prop.table(tab, 1); first <- colnames(tab)[1]
+  res <- list(test = tr_("複数の設問のグループ別の集計"), n = n_info(nrow(df), sum(!is.na(g) & Reduce(`|`, lapply(it$F, function(f) !is.na(f))))))
+  res$xtab <- xtab_obj(tab, tr_("設問"), tr_("回答"), resid = FALSE)
+  h0 <- (seq_len(k) - 1) * length(L) + 1
+  res$fig <- list(type = "items", prefer = "stack100", heads = stats::setNames(as.list(it$names), keys[h0]), disp = stats::setNames(as.list(rep(L, k)), keys))
+  res$headline <- list(hl(tr_("設問"), as.character(k)), hl(tr_("群"), as.character(length(L))), hl("n", as.character(res$n$used))); res$row <- list(stat = "", effect = "")
+  res$report <- paste0(trf("%s への回答を、%sの群別（%s）に集計した。", paste(q(it$names), collapse = tr_("・")), q(sg$label), paste(L, collapse = tr_("・"))),
+    trf("%sと答えた割合は、%sであった。", q(first), paste(vapply(seq_len(k), function(i) trf("%sでは%s", q(it$names[i]), paste0(L, " ", fmt_pct(rp[h0[i] + seq_along(L) - 1, 1]), "%", collapse = tr_("、"))), ""), collapse = tr_("、"))))
+  res$notes <- c(tr_("割合の分母は、設問と群ごとの回答者数です。"), tr_("群の違いの検定は、「多くの項目の群比較の表」か、設問ごとのクロス集計で行ってください。"), if (isTRUE(opt(req, "friedman", FALSE))) tr_("グループに分けたときは、フリードマン検定は行いません。"), tienote)
+  finish(res, alpha)
+}
 register("freqmulti", tr_("複数の設問の単純集計"), tr_("集計"), tr_("同じ選択肢で答える複数の設問（例：サービスごとの利用頻度）を並べて集計し、設問ごとに色を変えたグラフにします。"),
-         list(S("items", tr_("比べる設問（同じ選択肢）"), cat_types, tr_("例：Q4 の各サービス"), FALSE, TRUE)),
+         list(S("items", tr_("比べる設問（同じ選択肢）"), cat_types, tr_("例：Q4 の各サービス"), FALSE, TRUE), S("g", tr_("グループ（任意）"), cat_types, tr_("例：事前・事後、性別。選ぶと、設問ごとに群の行を並べます"), TRUE, optional = TRUE)),
          list(O_check("friedman", tr_("設問の間で回答の傾向を比べる（フリードマン検定）"), FALSE, tr_("順序のある回答で、同じ人が答えた複数の設問の間に差があるかを調べます。すべての設問に答えた人だけで計算します。")),
               O_check("excltie", tr_("同順位を含む回答を除く"), FALSE, tr_("項目に 1 位、2 位…と順位を付ける設問で、同じ順位を複数の項目に付けた回答を除きます。選択肢が順位のときだけ使います。"))),
          an_freqmulti)
@@ -305,6 +324,7 @@ an_mwu <- function(df, req) {
   stats_txt <- paste0("U = ", fmt_num(U, 1), ", |Z| = ", fmt_num(abs(Z)), ", ", fmt_p(res$p, lead0), ", r = ", fmt_num(r_eff))
   res$headline <- list(hl("U", fmt_num(U, 1)), hl("|Z|", fmt_num(abs(Z))), hl("p", fmt_p(res$p, lead0, FALSE)), hl("r", fmt_num(r_eff)), hl("n", as.character(N)))
   res$row <- list(stat = paste0("U = ", fmt_num(U, 1)), effect = paste0("r = ", fmt_num(r_eff)))
+  if (identical(res$fig$type, "box")) res$fig$pairs <- list(list(a = 0, b = 1, p = res$p))      # 図の有意差の印（図の設定で出したときだけ描く）
   hi <- if (tb$mr[1] >= tb$mr[2]) 1 else 2; lo <- 3 - hi
   sig <- res$p < alpha
   res$notes <- tr_("p 値は正規近似（同順位の補正と連続性の補正あり）によります。効果量 r は |Z| / √N です。")
@@ -338,6 +358,7 @@ an_kw <- function(df, req) {
     res$grids <- c(res$grids, list(list(kind = "grid", title = tr_("多重比較（マン・ホイットニーの U 検定、ホルム法で補正）"), corner = tr_("組み合わせ"),
                                         rows = A(unlist(pairs)), cols = A(tr_("補正後の p")), fmt = A("p"), cells = mat(matrix(pv, ncol = 1)),
                                         mark = mat(matrix(as.numeric(pv < alpha), ncol = 1)))))
+    if (identical(res$fig$type, "box") && sig) res$fig$pairs <- Filter(Negate(is.null), unlist(lapply(seq_len(ncol(pw)), function(j) lapply(seq_len(nrow(pw)), function(i) if (is.na(pw[i, j])) NULL else list(a = j - 1, b = i, p = pw[i, j]))), recursive = FALSE))
     if (sig) {
       sp <- which(pv < alpha)
       post <- if (length(sp)) trf("多重比較（ホルム法で補正したマン・ホイットニーの U 検定）では、%sの間に有意な差が認められた。", paste0(unlist(pairs)[sp], tr_("（"), vapply(pv[sp], fmt_p, "", lead0 = lead0), tr_("）"), collapse = tr_("、")))
@@ -433,7 +454,7 @@ an_multi <- function(df, req) {
   res$grids <- list(list(kind = "grid", title = tr_("選択肢ごとの選択率と検定"), corner = sm$label, rows = A(items), cols = A(cols), fmt = A(fm), cells = cells,
                          markCol = length(cols), markRows = A(as.numeric(!is.na(padj) & padj < alpha)),
                          note = paste0(tr_("割合の分母は各群の回答者数（"), paste0(levels(g), " n = ", ng, collapse = tr_("、")), tr_("）。補正後の p はホルム法による。"))))
-  res$fig <- list(type = "multi", cats = A(items), series = A(levels(g)), count = mat(cnt), pct = mat(pct), catTitle = sm$label, seriesTitle = sg$label)
+  res$fig <- list(type = "multi", cats = A(items), series = A(levels(g)), count = mat(cnt), pct = mat(pct), catp = A(padj), catTitle = sm$label, seriesTitle = sg$label)
   sgn <- which(!is.na(padj) & padj < alpha)
   res$p <- if (all(is.na(padj))) NULL else min(padj, na.rm = TRUE)
   res$headline <- list(hl(tr_("選択肢"), as.character(length(items))), hl(tr_("有意な選択肢"), as.character(length(sgn))), hl(tr_("最小の補正後 p"), fmt_p(res$p, lead0, FALSE)), hl("n", as.character(n)))
@@ -659,7 +680,7 @@ as_note <- function(df, s) {
 as_notes <- function(res, df, req) {
   sl <- Filter(function(s) is.list(s) && is.character(s[["asFrom"]]), req$slots)
   # 数値の欄（説明変数などの列も含む）の直し方の規則。解析の関数がすでに書いていれば重ねない
-  nsl <- c(Filter(function(s) is.list(s) && identical(s$type, "numeric") && !is.null(s$col), req$slots),
+  nsl <- c(Filter(function(s) is.list(s) && !isTRUE(s[["many"]]) && identical(s$type, "numeric") && !is.null(s[["col"]]), req$slots),   # s$col と書くと「cols」にも当たるので [[ ]] で取る
            unlist(lapply(req$slots, function(s) if (isTRUE(s[["many"]])) Filter(function(v) identical(v$type, "numeric"), s[["vars"]])), recursive = FALSE))
   cl <- unlist(lapply(nsl, function(s) { k <- clean_note(df, s); if (is.null(k) || (is.character(res$report) && grepl(k, res$report, fixed = TRUE))) NULL else k }))
   nt <- unlist(lapply(sl, function(s) as_note(df, s)))

@@ -103,20 +103,31 @@
     function go() { var v = inp.value.trim(); if (!v) return; closeModal(); onOk(v); }
     $('#md_pname_ok').onclick = go; inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.stopPropagation(); go(); } });
   }
+  // プロジェクトの ⋯ メニュー：お気に入り、端末に保存、削除（確かめてから消す）。inDlg：「プロジェクトを開く」の画面から開いたか
+  function projMenu(name, el) {
+    var r = el.getBoundingClientRect(), inDlg = !!el.closest('#md_modal'), fav = A.favProjects().indexOf(name) >= 0, again = function () { if (inDlg) projectDialog(); else refreshProjects(); };
+    menu(r.right - 190, r.bottom + 2, [
+      { name: fav ? _t('お気に入りから外す') : _t('お気に入りに登録'), run: function () { A.setFavProject(name, !fav); A.toast(fav ? _t('「{0}」をお気に入りから外しました。', name) : _t('「{0}」をお気に入りに登録しました。一覧の上に表示します。', name)); again(); } },
+      { name: _t('端末に保存'), run: async function () {
+        try { var res = await fetch('/api/proj/load', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name }) }), tx = await res.text(), j = null; try { j = JSON.parse(tx); } catch (e) { /* 下で知らせる */ }
+          if (!j || j.app !== 'CrossTabStudio') throw new Error((j && j.message) || _t('プロジェクトを読み込めませんでした。'));
+          if (await A.saveBlob(new Blob([tx], { type: 'application/octet-stream' }), name + '.prj', _t('CrossTab Studio のプロジェクト'), '.prj')) A.toast(_t('「{0}」を端末に保存しました。', name + '.prj'));
+        } catch (e) { A.toast(e.message, true); } } }, '-',
+      { name: _t('削除'), danger: true, run: function () {
+        var d = modal(_t('プロジェクトの削除'), '<p style="margin:0 0 8px">' + esc(_t('「{0}」を削除しますか。', name)) + '</p><p class="md-hint" style="margin:0">' + _t('データ・解析・図の設定がすべて消え、元に戻せません。残しておきたいときは、先に「端末に保存」をしてください。') + '</p>', '<button class="md-btn" id="md_pd_no">' + _t('やめる') + '</button><button class="md-btn md-danger" id="md_pd_yes">' + _t('削除する') + '</button>', 440);
+        d.querySelector('#md_pd_no').focus(); d.querySelector('#md_pd_no').onclick = function () { closeModal(); if (inDlg) projectDialog(); };
+        d.querySelector('#md_pd_yes').onclick = async function () {
+          closeModal(); var q = await A.api('/api/proj/delete', { name: name }); if (!q.ok) { A.toast(q.message || _t('削除できませんでした。'), true); return; }
+          A.setFavProject(name, false); if (S.projName === name) { S.projName = null; S.dirty = true; A.renderTitle(); }      // 開いているプロジェクトを消したときは、自動保存で作り直さない
+          A.toast(_t('プロジェクト「{0}」を削除しました。', name)); again();
+        }; } }]);
+  }
   async function refreshProjects() { S.projList = await A.listProjects(); if (!S.data) A.renderCenter(); }
   async function projectDialog() {
     var d = await A.listProjects(); S.projList = d;
-    var rows = d.items.length ? d.items.map(function (p) { return '<div class="md-projrow"><button class="md-aitem" data-pname="' + esc(p.name) + '"><b>' + esc(p.name) + _t('</b><span>保存：{0}　{1} KB</span></button><button class="md-btn md-btn-sm md-danger" data-pdel="{2}" data-tip="このプロジェクトを削除します。">削除</button></div>', esc(p.saved), Math.max(1, Math.round(p.size / 1024)), esc(p.name)); }).join('')
+    var rows = d.items.length ? '<div class="md-projrows">' + A.sortProjects(d.items).map(A.projRow).join('') + '</div>'
       : _t('<div class="md-empty">保存したプロジェクトはまだありません。「上書き保存」で保存すると、ここに並びます。</div>');
-    var m = modal(_t('プロジェクトを開く'), rows + (d.folder ? _t('<p class="md-hint" style="margin-top:10px">保存先：') + esc(d.folder) + '</p>' : ''), _t('<button class="md-btn" id="md_pfile">ファイルから開く…</button><button class="md-btn" data-act="closeModal">閉じる</button>'), 560);
-    m.addEventListener('click', async function (e) {
-      var b = e.target.closest('[data-pname]'), del = e.target.closest('[data-pdel]');
-      if (b) { closeModal(); A.openProjectByName(b.dataset.pname); }
-      else if (del) {
-        if (del.dataset.sure) { await A.api('/api/proj/delete', { name: del.dataset.pdel }); A.toast(_t('プロジェクト「{0}」を削除しました。', del.dataset.pdel)); projectDialog(); }
-        else { del.dataset.sure = '1'; del.textContent = _t('本当に削除'); }
-      }
-    });
+    modal(_t('プロジェクトを開く'), rows + (d.folder ? _t('<p class="md-hint" style="margin-top:10px">保存先：') + esc(d.folder) + '</p>' : ''), _t('<button class="md-btn" id="md_pfile">ファイルから開く…</button><button class="md-btn" data-act="closeModal">閉じる</button>'), 560);
     // スマホ・タブレットは、知らない拡張子のファイルを選べなくすることがあるので、種類を絞らない
     $('#md_pfile').onclick = async function () { var f = await A.pickFile(window.CTS_TOUCH ? '' : '.prj,.ctsproj,.json'); if (f) { closeModal(); A.handleFile(f); } };
   }
@@ -310,7 +321,9 @@
     openCsv: async function () { var f = await A.pickFile('.csv,.tsv,.txt,.xlsx,.xlsm,.xls'); if (f) A.handleFile(f); },
     replaceCsv: async function () { var f = await A.pickFile('.csv,.tsv,.txt,.xlsx,.xlsm,.xls'); if (!f) return; try { var r = await A.xlsxIn(new Uint8Array(await f.arrayBuffer()), f.name); await A.loadCsv(r.buf, r.name, true); if (S.P.srcUrl) { S.P.srcUrl = null; A.render(); } } catch (e) { A.toast(e.message, true); } },
     openProject: projectDialog,
-    openProjName: function (arg) { A.openProjectByName(arg); },
+    openProjName: function (arg) { closeModal(); A.openProjectByName(arg); },
+    projMenu: function (arg, el) { projMenu(arg, el); },
+    projToggle: function () { S.ui.projOpen = !S.ui.projOpen; A.renderCenter(); },
     save: async function () { if (!S.data) return; if (S.projName) { await A.saveProjectAs(S.projName); refreshProjects(); } else act.saveAs(); },
     saveAs: function () { if (!S.data) { A.toast(_t('保存するデータがありません。先に CSV を入れてください。'), true); return; } askName(_t('プロジェクトを保存'), S.projName || A.baseName(), async function (name) { await A.saveProjectAs(name); refreshProjects(); }); },
     projFile: A.exportProjectFile,
@@ -624,6 +637,11 @@
       A.customSet(null); A.setDefMode('init'); A.render('pane'); refreshSettings(); A.toast(_t('カスタム設定を消しました。初期設定を使います。'));
     },
     scoreNew: function () { scoreDialog(null); },
+    cutNew: function () { cutDialog(null); },
+    cutEdit: function (arg) { cutDialog(+arg); },
+    cutAdd: function () { if (CD) CD.add(); },
+    cutDelRow: function (arg) { if (CD) CD.del(+arg); },
+    cutSave: function () { if (CD) CD.save(); },
     periodNew: function () { periodDialog(null); },
     periodEdit: function (arg) { periodDialog(+arg); },
     periodAdd: function () { if (PD) PD.add(); },
@@ -843,7 +861,7 @@
   function setView(v) { S.ui.view = v; if (v === 'data') S.ui.rtab = 'data'; else if (v === 'report') S.ui.rtab = 'export'; else if (S.ui.rtab === 'data') S.ui.rtab = 'home'; A.render(); }
   A.changeVar = function (x, type, delim) { return changeVar(x, type, delim); };   // AI・スクリプト用の入口（agent.js）からも使う
   async function changeVar(x, type, delim) {
-    if (x.comp) { A.toast(x.comp.kind === 'period' ? _t('日時で分けた回の列の種類は変えられません。') : _t('尺度得点の列の種類は変えられません。'), true); A.render(); return; }
+    if (x.comp) { A.toast(x.comp.kind === 'cut' ? _t('値で分けた群の列の種類は変えられません。') : x.comp.kind === 'period' ? _t('日時で分けた回の列の種類は変えられません。') : _t('尺度得点の列の種類は変えられません。'), true); A.render(); return; }
     var needCats = ['nominal', 'ordinal', 'multi'].indexOf(type) >= 0, cats = x.cats, same = (type === 'multi') === (x.type === 'multi') && delim === x.delim && A.isCat(x);
     try {
       if (needCats && !same) { var d = await A.apiData('/api/varinfo', { col: x.col, type: type === 'multi' ? 'multi' : 'nominal', delim: delim }); if (!d.ok) throw new Error(d.message); cats = d.cats; }
@@ -887,6 +905,12 @@
     if (el.dataset.cust) { setCustom(el.dataset.cust, el.value); return; }
     if (el.dataset.ancheck) { var t = A.tabById(el.dataset.ancheck); if (t) A.commit(function () { t.checked = el.checked; }, { key: 'check' }); return; }
     if (el.dataset.set) { if (el.type === 'radio' && !el.checked) return; setPath(el.dataset.set, parseVal(el)); return; }
+    if (el.dataset.head !== undefined) {
+      var fh = A.curFig(), mh = tab && Chart.model(S.results[tab.id]); if (!fh || !mh) return;
+      var ch = (Chart.ordered(mh, fh)[Chart.dimsOf(mh, fh).cat] || [])[+el.dataset.head], hv = el.value.trim(); if (ch === undefined) return;
+      A.commit(function () { var o = Object.assign({}, Object.keys(fh.heads || {}).length ? fh.heads : (mh.heads || {})); if (hv) o[ch] = hv; else delete o[ch]; fh.heads = o; });
+      return;
+    }
     if (el.dataset.legname !== undefined) { renameSeries(+el.dataset.legname, el.value); return; }
     if (el.dataset.additem) {
       var t3 = A.tabById(el.dataset.tab); if (!t3 || el.value === '') return;
@@ -1334,6 +1358,64 @@
         A.toast(col ? _t('「{0}」を直しました。', name) : _t('「{0}」を作りました（{1} 回）。クロス集計・t 検定・分散分析などの「比べる群」で選べます。', name, names.length));
       }
     };
+  }
+  // ---------------- 値で群に分ける：数値・尺度得点の列を、中央値・平均・指定した値で分けた列を作る
+  //   names は値の低い群から順。選択肢の並びは高い群を先頭にする（先頭の選択肢が高い点という約束に合わせる）
+  var CD = null;
+  async function cutValues(src) { var d = await A.apiData('/api/cutinfo', { src: A.itemSlot(src) }); if (!d.ok) throw new Error(d.message); return { x: [].concat(d.x || []), median: d.median, mean: d.mean }; }
+  function cutBreaks(info, how, br) { return how === 'median' ? [info.median] : how === 'mean' ? [info.mean] : br.map(Number); }
+  function cutCounts(x, br) { var n = br.map(function () { return 0; }).concat(0); x.forEach(function (v) { var k = 0; while (k < br.length && v >= br[k]) k++; n[k]++; }); return n; }
+  // 列を作る・直す。画面と CTS.addColumn の両方から使う
+  A.saveCut = async function (col, o) {
+    var name = String(o.name || '').trim(), names = o.names.map(function (s) { return String(s || '').trim(); });
+    if (!name) throw new Error(_t('作る列の名前を入れてください。'));
+    if (S.P.vars.some(function (y) { return y.label === name && y.col !== col; })) throw new Error(_t('同じ名前の列があります。別の名前にしてください。'));
+    if (names.some(function (z) { return !z; })) throw new Error(_t('群の名前を入れてください。'));
+    if (names.some(function (z, i) { return names.indexOf(z) !== i; })) throw new Error(_t('群の名前が重なっています。別々の名前にしてください。'));
+    var info = await cutValues(o.src); if (!info.x.length) throw new Error(_t('この列から数値を読み取れませんでした。'));
+    var br = cutBreaks(info, o.how, o.breaks || []);
+    if (o.how === 'points' && (!br.length || br.some(function (b, i) { return !isFinite(b) || (i && b <= br[i - 1]); }))) throw new Error(_t('区切りの値は、小さい順に数字で入れてください。'));
+    if (names.length !== br.length + 1) throw new Error(_t('群の名前の数は、区切りの数より 1 つ多くしてください。'));
+    var n = cutCounts(info.x, br); if (n.some(function (z) { return !z; })) throw new Error(_t('人数が 0 人の群ができます（{0}）。区切りの値を変えてください。', names.map(function (s, i) { return s + ' ' + n[i]; }).join(_t('、'))));
+    var cats = names.map(function (s, i) { return { v: s, n: n[i], special: false }; }).reverse(), comp = { kind: 'cut', src: o.src, how: o.how, breaks: o.how === 'points' ? br : [], names: names }, out = col, tot = info.x.length;
+    A.commit(function () {
+      var y = col ? A.v(col) : null;
+      if (y) { y.label = name; y.header = name; y.comp = comp; y.cats = cats; y.n = tot; y.nUnique = names.length; S.P.tabs.forEach(function (t) { Object.keys(t.slots).forEach(function (k) { if (t.slots[k].col === col) A.setSlot(t, k, col); }); }); }
+      else { out = Math.max.apply(null, S.P.vars.map(function (z) { return z.col; })) + 1; S.P.vars.push({ col: out, header: name, label: name, full: name, item: '', stem: '', type: 'ordinal', delim: ';', n: tot, nUnique: names.length, cats: cats, comp: comp }); }
+    });
+    A.syncResults(); return { col: out, breaks: br, counts: n };
+  };
+  async function cutDialog(col) {
+    var x = col ? A.v(col) : null, c = x ? x.comp : null, cand = S.P.vars.filter(function (y) { return y.type === 'numeric' && y.col !== col; });
+    if (!cand.length) { A.toast(_t('数値の列（尺度得点を含む）がありません。'), true); return; }
+    var pre = c ? c.src : (cand.filter(function (y) { return y.comp; })[0] || cand[0]).col, st = { src: pre, how: c ? c.how : 'median', br: c ? (c.breaks || []).slice() : [], names: c ? c.names.slice() : [_t('低群'), _t('高群')], named: !!c }, info;
+    async function load() { try { info = await cutValues(st.src); return true; } catch (e) { A.toast(e.message, true); return false; } }
+    if (!(await load())) return;
+    var dflt = function () { var y = A.v(st.src); return (y ? y.label : '') + _t('（群）'); };
+    var d = modal(x ? _t('値で群に分ける（直す）') : _t('値で群に分ける'),
+      '<div class="md-grid2"><label class="md-field">' + _t('もとの列') + '<select id="md_ct_src">' + cand.map(function (y) { return '<option value="' + y.col + '"' + (y.col === st.src ? ' selected' : '') + '>' + esc(y.label) + '</option>'; }).join('') + '</select></label><label class="md-field">' + _t('作る列の名前') + '<input type="text" id="md_ct_name" value="' + esc(x ? x.label : dflt()) + '"></label></div>' +
+      '<div class="md-field">' + _t('分け方') + '<div class="md-row" style="gap:12px;margin-top:4px">' + [['median', _t('中央値')], ['mean', _t('平均')], ['points', _t('値を指定する')]].map(function (h) { return '<label><input type="radio" name="md_ct_how" value="' + h[0] + '"' + (st.how === h[0] ? ' checked' : '') + '> ' + h[1] + '</label>'; }).join('') + '</div></div><div id="md_ct_body" style="margin-top:8px"></div>' +
+      '<p class="md-hint" style="margin:8px 0 0">' + _t('区切りの値ちょうどの人は、上の群に入ります。群に分けると情報が減るため、もとの値のままの相関や回帰分析でも確かめてください。合格点など、決まった基準があるときは「値を指定する」を使います。') + '</p>',
+      _t('<button class="md-btn" data-act="closeModal">やめる</button><button class="md-btn md-btn-primary" data-act="cutSave">{0}</button>', x ? _t('直す') : _t('作る')), 560);
+    function draw() {
+      var pts = st.how === 'points', k = pts ? Math.max(1, st.br.length) : 1; if (pts && !st.br.length) st.br = [Math.round(info.median * 100) / 100];
+      while (st.names.length < k + 1) st.names.push(_t('群 {0}', st.names.length + 1)); st.names = st.names.slice(0, k + 1);
+      var br = cutBreaks(info, st.how, st.br), bad = br.some(function (b) { return !isFinite(b); }), n = bad ? [] : cutCounts(info.x, br), sh = function (v) { return String(Math.round(v * 100) / 100); };
+      d.querySelector('#md_ct_body').innerHTML = '<p class="md-hint" style="margin:0 0 6px">' + _t('{0} 人、最小 {1}、中央値 {2}、平均 {3}、最大 {4}', info.x.length, sh(info.x[0]), sh(info.median), sh(info.mean), sh(info.x[info.x.length - 1])) + '</p><table class="md-t0" style="width:100%"><tr><th class="md-rh">' + _t('群の名前') + '</th><th class="md-rh">' + _t('範囲') + '</th><th class="md-rh">' + _t('人数') + '</th><th class="md-rh"></th></tr>' +
+        st.names.map(function (nm, i) { var lo = i ? (pts ? '<input type="text" inputmode="decimal" data-ctbr="' + (i - 1) + '" value="' + esc(String(st.br[i - 1])) + '" style="width:80px"> ' + _t('以上') : _t('{0} 以上', sh(br[0]))) : _t('{0} 未満', bad ? '?' : sh(br[0])); return '<tr><td><input type="text" data-ctname="' + i + '" value="' + esc(nm) + '" style="width:100%"></td><td style="white-space:nowrap">' + lo + '</td><td class="num">' + (n[i] === undefined ? '–' : n[i]) + '</td><td>' + (pts && i && st.br.length > 1 ? '<button class="md-btn md-btn-sm" data-act="cutDelRow" data-arg="' + i + '">×</button>' : '') + '</td></tr>'; }).join('') + '</table>' +
+        (pts && st.br.length < 5 ? '<button class="md-btn md-btn-sm" data-act="cutAdd" style="margin-top:6px">' + _t('区切りを足す') + '</button>' : '');
+    }
+    draw();
+    d.addEventListener('change', async function (e) {
+      var el = e.target;
+      if (el.id === 'md_ct_src') { var nm = d.querySelector('#md_ct_name'), was = nm.value === dflt(); st.src = +el.value; st.br = []; if (was) nm.value = dflt(); if (await load()) draw(); }
+      else if (el.name === 'md_ct_how') { st.how = el.value; if (st.how !== 'points') st.br = []; draw(); }
+      else if (el.dataset.ctbr !== undefined) { st.br[+el.dataset.ctbr] = parseFloat(el.value.normalize('NFKC').replace(/,/g, '')); draw(); }
+      else if (el.dataset.ctname !== undefined) st.names[+el.dataset.ctname] = el.value;
+    });
+    CD = { add: function () { var l = st.br[st.br.length - 1], up = info.x.filter(function (v) { return v > l; }); st.br.push(up.length ? up[Math.floor(up.length / 2)] : l + 1); draw(); }   // 残りの人が半分に分かれる値を仮に入れる
+     , del: function (i) { st.br.splice(i - 1, 1); st.names.splice(i, 1); draw(); },
+      save: async function () { try { var nm = d.querySelector('#md_ct_name').value; await A.saveCut(col, { name: nm, src: st.src, how: st.how, breaks: st.br, names: st.names }); closeModal(); CD = null; A.toast(_t('「{0}」を作りました。グループとして、クロス集計や平均の比較などで選べます。', nm)); } catch (e) { A.toast(e.message, true); } } };
   }
   function scoreDialog(col, preset) {
     var x = col ? A.v(col) : null, comp = x ? x.comp : { items: preset || [], reverse: [], method: 'mean' };

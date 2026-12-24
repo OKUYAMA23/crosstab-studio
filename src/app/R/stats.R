@@ -87,8 +87,16 @@ slot_score <- function(df, slot) {
 score_method <- function(res, body) {
   if (!isTRUE(res$ok) || !length(body$computed)) return(res)
   used <- unlist(lapply(body$slots, function(s) c(s$col, unlist(s$cols))))
+  for (d in body$computed) if (identical(d$kind, "cut") && as.integer(d$col) %in% used) used <- c(used, as.integer(d$src))   # 群分けのもとの得点の作り方も書く
   txt <- character(0)
   for (d in body$computed) if (as.integer(d$col) %in% used) {
+    if (identical(d$kind, "cut")) {
+      br <- CUTS[[as.character(as.integer(d$col))]]; nm <- unlist(d$names); bt <- vapply(br, function(b) fmt_num(b, if (b == round(b)) 0 else 2), "")
+      rng <- vapply(seq_along(nm), function(k) if (k == 1) trf("%s未満", bt[1]) else if (k == length(nm)) trf("%s以上", bt[k - 1]) else trf("%s以上%s未満", bt[k - 1], bt[k]), "")
+      txt <- c(txt, trf("%sは、%sを%sで分けて作った（%s）。", q(d$name), q(d$srcSlot$label), switch(d$how, median = tr_("中央値"), mean = tr_("平均"), tr_("指定した値")), paste(paste0(nm, tr_("："), rng), collapse = tr_("、"))))
+      res$notes <- c(res$notes, trf("%sは、もとの値を群に分けた列です。分けると情報が減り、分ける値によって結果が変わることがあります。もとの値のままの相関や回帰分析でも確かめてください。", q(d$name)))
+      next
+    }
     if (identical(d$kind, "period")) {
       nm <- unlist(d$names); br <- unlist(d$breaks)
       rng <- vapply(seq_along(nm), function(k) {
@@ -145,8 +153,16 @@ period_label <- function(b) {
 # 尺度得点の列を、元のデータの右に足す（画面で作った定義を、依頼のたびに受け取って計算する）
 #   def：col（足す列の番号）、name、method（"mean" か "sum"）、items（各項目の slot）、reverse（逆転する項目の列番号）
 #   すべての項目に答えた人だけ得点を出し、ほかは欠損にする。逆転項目は（段階の数 + 1 − 得点）にする
-add_computed <- function(df, defs) {
+add_computed <- function(df, defs, ex = integer(0)) {
   for (d in defs) {
+    if (identical(d$kind, "cut")) {
+      x <- slot_score(df, d$srcSlot); br <- cut_breaks(if (length(ex)) x[-ex] else x, d$how, d$breaks); col <- as.integer(d$col)
+      assign(as.character(col), br, envir = CUTS)
+      v <- if (anyNA(br)) rep(NA_character_, nrow(df)) else ifelse(is.na(x), NA_character_, unlist(d$names)[findInterval(x, br) + 1L])
+      while (ncol(df) < col - 1L) df[[paste0(".pad", ncol(df) + 1L)]] <- NA_character_
+      df[[col]] <- v; names(df)[col] <- if (is.null(d$name)) paste0("group", col) else d$name
+      next
+    }
     if (identical(d$kind, "period")) {            # 日時で分けた回：区切りの日時の前後で、回の名前を付ける
       t <- time_minutes(df[[as.integer(d$src)]]); br <- time_minutes(unlist(d$breaks)); nm <- unlist(d$names)
       v <- ifelse(is.na(t), NA_character_, nm[findInterval(t, br) + 1L])
@@ -169,6 +185,12 @@ add_computed <- function(df, defs) {
     df[[col]] <- v; names(df)[col] <- if (is.null(d$name)) paste0("score", col) else d$name
   }
   df
+}
+
+# 値で群に分ける列（kind = "cut"）の区切り。中央値・平均は、無効にした回答を除いて求める。値が区切り以上なら上の群
+CUTS <- new.env()
+cut_breaks <- function(x, how, breaks) {
+  if (identical(how, "median")) stats::median(x, na.rm = TRUE) else if (identical(how, "mean")) mean(x, na.rm = TRUE) else sort(as.numeric(unlist(breaks)))
 }
 
 apply_filter <- function(df, flt) {
