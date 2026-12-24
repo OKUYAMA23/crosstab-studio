@@ -49,6 +49,13 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .md-lock-box { max-width: 460px; text-align: center; color: var(--ink, var(--t-1e2f28)); } .md-lock-box h1 { font-size: 22px; margin: 12px 0 10px; }
 .md-lock-box p { line-height: 1.7; margin: 8px 0; } .md-lock-box .md-btn { margin-top: 10px; padding: 8px 18px; } .md-lock-note { color: var(--ink-sub, #555); font-size: 12px; }
 
-/* iPadOS / iOS 26 のホーム画面のアプリでは、上端から約 40pt を OS がぼかして表示する。
-   上端に全幅で 1 色の固定（sticky）の帯があるとぼかしを省くので、タイトルバーをその帯にする */
+/* iPadOS / iOS 26 以降のホーム画面のアプリでは、画面の上端と下端を OS がぼかして表示する（もやに見える）。
+   端の中央のいちばん手前に、全幅・不透明・1 色の固定の要素（高さは 10px 超）があると、OS はその色の端とみなしてぼかしを省く。
+   起動画面や小窓が手前に出ても判定が変わらないよう、常にいちばん手前に帯を置く。background-clip: text で色だけを伝えて何も描かず、
+   操作も受けないので、表示の位置と見た目は変わらない。display: none や opacity で隠すと効かなくなるので注意 */
+.md-edge { position: fixed; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none; background-color: var(--bar); -webkit-background-clip: text; background-clip: text; }
+.md-edge-t { top: 0; } .md-edge-b { bottom: 0; }
 .md-titlebar { position: sticky; top: 0; z-index: 30; }
+.md-status { position: sticky; bottom: 0; }
+/* 大きさを変える角のつまみは、見た目より広い範囲で指を受ける */
+.md-touch .md-th-se::after, .md-touch .md-fh-se::after { content: ''; position: absolute; inset: -16px 0 0 -16px; }

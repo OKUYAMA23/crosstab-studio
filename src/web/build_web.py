@@ -46,6 +46,9 @@ for fn, pairs in WORDS.items():
     open(OUT + '/js/' + fn, 'w', encoding='utf-8').write(t)
 html = open(ROOT + '/app/www/index.html', encoding='utf-8').read()
 html = html.replace('<link rel="stylesheet" href="css/app.css">', '<link rel="stylesheet" href="css/app.css">\n<link rel="stylesheet" href="css/web.css">\n<link rel="stylesheet" href="css/phone.css">')
+# 画面の上端と下端に、何も描かない固定の帯を置く（iPadOS / iOS 26 以降の端のぼかしを省かせる。web.css の .md-edge）
+assert html.count('<body>') == 1
+html = html.replace('<body>', '<body>\n<div class="md-edge md-edge-t" aria-hidden="true"></div><div class="md-edge md-edge-b" aria-hidden="true"></div>')
 html = html.replace('<title>CrossTab Studio</title>', '<title>CrossTab Studio</title>\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">\n<link rel="icon" type="image/png" href="icons/icon-192.png">\n<meta name="theme-color" content="#217346">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="CrossTab">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">')
 boot = '''<div id="md_boot"><img src="icons/icon-192.png" width="76" height="76" alt="">
 <h1>CrossTab Studio</h1><p data-i18n>アンケートの集計と検定</p><div class="md-boot-bar"><i></i></div>

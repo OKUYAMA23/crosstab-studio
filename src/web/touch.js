@@ -26,7 +26,8 @@
     }
     var inField = /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName);
     clearTimeout(lp);
-    if (!inField) lp = setTimeout(function () {
+    var sizer = tg.closest && tg.closest('.md-fh, .md-th');      // 大きさを変えるつまみは、押さえてから動かすことが多いので長押しにしない
+    if (!inField && !sizer) lp = setTimeout(function () {
       if (drag && drag.moved) return;
       lpFired = true;
       if (drag) { mouse('mouseup', document, t); drag = null; }
