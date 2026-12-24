@@ -97,6 +97,7 @@ def keys_in(path):
         if kind == 'str' and k > 1 and tk[k - 1][3] == '(' and tk[k - 2][3] in fns:
             line = src.count('\n', 0, a) + 1
             out.append((unesc(text, src[a]), '%s:%d' % (os.path.relpath(path, ROOT), line)))
+    if is_r: out += [(unesc(m.group(1), '"'), '%s:%d' % (os.path.relpath(path, ROOT), src.count('\n', 0, m.start()) + 1)) for m in re.finditer(r'\{\{([^{}\[\]]*[^\x00-\x7f][^{}\[\]]*)\}\}', src) if m.group(1) != '…']   # R のコードの中の {{日本語}}
     return out
 
 

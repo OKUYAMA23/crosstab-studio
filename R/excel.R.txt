@@ -200,7 +200,7 @@ xl_rank <- function(W, X, req, res, c0, kw) {
         U <- sprintf("(%s-%s*(%s+1)/2-%s*%s/2)", Ra, na, na, na, nb); Nn <- sprintf("(%s+%s)", na, nb)
         F_(W, rr, s + 3, sprintf("(%s-SIGN(%s)*0.5)/SQRT(%s*%s/12*((%s+1)-%s/(%s*(%s-1))))", U, U, na, nb, Nn, Tt2, Nn, Nn), 5L)
         F_(W, rr, s + 4, sprintf("2*%s(-ABS(%s),TRUE)", FN("NORM.S.DIST"), ad(rr, s + 3)), 3L)
-        F_(W, rr, s + 5, sprintf('MIN(1,SUMPRODUCT(MAX((%s<=%s)*(COUNT(%s)-COUNTIF(%s,"<"&%s))*%s)))', pR, ad(rr, s + 4), pR, pR, pR, pR), 3L)
+        F_(W, rr, s + 5, sprintf('MIN(1,SUMPRODUCT(MAX((%s<=%s)*(COUNT(%s)-COUNTIF(%s,"<"&%s*(1-1E-12)))*%s)))', pR, ad(rr, s + 4), pR, pR, pR, pR), 3L)
         xl_check(W, paste0("kw holm[", c, "]"), rr, s + 5, pv[c])
       }
     }
@@ -287,14 +287,14 @@ xl_multi <- function(W, X, req, res, c0) {
       P <- sprintf("(SUM(%s)/SUM(%s))", cR, ngR)
       F_(W, rr, c0 + 2 * G + 2, sprintf("SUMPRODUCT((%s-%s*%s)^2/(%s*%s*(1-%s)))", cR, ngR, P, ngR, P, P), 5L)
       F_(W, rr, pcol, sprintf("%s(%s,%d)", FN("CHISQ.DIST.RT"), ad(rr, c0 + 2 * G + 2), G - 1), 3L)
-    } else if (meth[k] == "フィッシャーの正確確率検定" && G == 2) {
+    } else if (meth[k] == tr_("フィッシャーの正確確率検定") && G == 2) {
       F_(W, rr, pcol, xl_hyper_p(ad(rr, c0 + 1), ad(r + 1, c0 + 1), sprintf("SUM(%s)", cR), sprintf("SUM(%s)", ngR)), 3L)
     } else { allnum <- FALSE; if (nzchar(meth[k])) S_(W, rr, pcol, tr_("Excel では再現できません"), 7L) }
     if (nzchar(meth[k]) && (meth[k] == tr_("カイ二乗検定") || G == 2)) xl_check(W, paste0("multi p[", k, "]"), rr, pcol, g$cells[[k]][[2 * G + 2]])
   }
   if (allnum) for (k in seq_len(K)) {
     rr <- r + 1 + k
-    F_(W, rr, pcol + 1, sprintf('MIN(1,SUMPRODUCT(MAX((%s<=%s)*(COUNT(%s)-COUNTIF(%s,"<"&%s))*%s)))', pR, ad(rr, pcol), pR, pR, pR, pR), 3L)
+    F_(W, rr, pcol + 1, sprintf('MIN(1,SUMPRODUCT(MAX((%s<=%s)*(COUNT(%s)-COUNTIF(%s,"<"&%s*(1-1E-12)))*%s)))', pR, ad(rr, pcol), pR, pR, pR, pR), 3L)
     xl_check(W, paste0("multi holm[", k, "]"), rr, pcol + 1, g$cells[[k]][[2 * G + 3]])
   } else { xl_note(W, r + K + 3, c0, tr_("一部の選択肢の検定を Excel の関数で再現できないため、ホルム法の補正は載せていません。")); W$notes <- c(W$notes, tr_("複数回答の一部の選択肢の検定（3 群以上のフィッシャーの正確確率検定）")) }
   xl_width(W, c0, 34); 2 * G + 5
@@ -302,19 +302,19 @@ xl_multi <- function(W, X, req, res, c0) {
 
 # 複数の設問の単純集計：行＝設問、列＝回答の人数と割合
 xl_freqmulti <- function(W, X, req, res, c0) {
-  s <- req$slots$items; flt <- xl_filter(req$filter, X$rng(req$filter$col)); cols <- unlist(s$cols)
-  rown <- unlist(res$xtab$rows); coln <- unlist(res$xtab$cols)
+  s <- req$slots$items; cols <- unlist(s$cols); rown <- unlist(res$xtab$rows); coln <- unlist(res$xtab$cols)
+  tie <- xl_tiecol(W, X, req, c0 + length(coln) + 3); flt <- c(xl_filter(req$filter, X$rng(req$filter$col)), tie$rng)
   t1 <- xl_table(W, 4, c0, tr_("設問 ＼ 回答"), rown, coln, function(i, j) xl_count(c(xl_member(X$rng(cols[i]), xl_vals(s, coln[j])), flt)))
   S_(W, 3, c0, tr_("人数"), 1L)
   r <- t1$nxt; S_(W, r, c0, tr_("行の割合 (%)"), 1L)
   xl_table(W, r + 1, c0, "", rown, coln, function(i, j) paste0(t1$cell(i, j), "/", t1$rtot(i), "*100"), FALSE, 4L)
   for (i in seq_along(rown)) xl_check(W, paste0("items n[", i, "]"), 4 + i, c0 + length(coln) + 1, sum(res$xtab$count[i, ]))
-  used <- length(coln) + 3
+  used <- length(coln) + 3 + !is.null(tie)
   if (!is.null(res$p)) {                                            # フリードマン検定：すべての設問に答えた人について、1 人の中で設問に順位を付ける
     k <- length(cols); h <- c0 + used; r <- r + length(rown) + 3
     kk <- xl_keys(W, r, c0, s, tr_("得点（すべての設問に共通）")); r <- kk$nxt
     xl_helphead(W, h, c(paste0(tr_("得点："), rown), paste0(tr_("順位："), rown), tr_("同順位の補正項")))
-    okall <- xl_and(xl_filter(req$filter, rowref(req$filter$col)), vapply(cols, function(j) xl_valid(s, rowref(j), kk), ""))
+    okall <- xl_and(xl_filter(req$filter, rowref(req$filter$col)), tie$row, vapply(cols, function(j) xl_valid(s, rowref(j), kk), ""))
     for (j in seq_len(k)) xl_rows(W, X, h + j - 1, paste0("IF(", okall, ",", xl_value(s, rowref(cols[j]), kk), ',"")'))
     rowR <- paste0("$", xl_L(h), XL_MARK, ":$", xl_L(h + k - 1), XL_MARK)
     for (j in seq_len(k)) { v <- paste0("$", xl_L(h + j - 1), XL_MARK); xl_rows(W, X, h + k + j - 1, paste0("IF(ISNUMBER(", v, "),", FN("RANK.AVG"), "(", v, ",", rowR, ',1),"")')) }
@@ -642,7 +642,49 @@ xl_reg <- function(W, X, req, res, c0, df) {
   xl_note(W, rs + 6, s, tr_("係数は正規方程式 B = (X'X)⁻¹X'y で求めています。単一回答はダミー変数（基準の選択肢は 0）、順序のある回答は得点の表で点数にしています。"))
   xl_width(W, s, 34); k + 3L + 10L
 }
-xl_logit <- function(W, X, req, res, c0) { W$notes <- c(W$notes, tr_("ロジスティック回帰分析（係数を反復計算で求めるため）")); 0L }
+# ロジスティック回帰分析：係数 0 から始めるニュートン法を 10 回、式で並べる（5〜7 回でほぼ動かなくなる）
+xl_logit <- function(W, X, req, res, c0, df) {
+  sy <- req$slots$y; sy$type <- "nominal"; ev <- levels(droplevels(slot_factor(df, sy)))[1]; info <- reg_design(df, req$slots$x$vars)$info; k <- length(info); p <- k + 1L; NI <- 10L
+  h <- c0; s <- c0 + k + NI + 4L; r <- 3L; keys <- list()
+  xl_helphead(W, h, c(tr_("使う（1）"), paste0(sy$label, tr_("（"), ev, " = 1", tr_("）")), paste0(tr_("説明変数："), names(info)), paste0(tr_("予測確率 "), seq_len(NI + 1L) - 1L)))
+  sl <- c(list(sy), lapply(info, function(z) z$slot))
+  for (z in sl) if (identical(z$type, "ordinal") && is.null(keys[[as.character(z$col)]])) { kk <- xl_keys(W, r, s, z, paste0(tr_("得点："), z$label)); keys[[as.character(z$col)]] <- kk; r <- kk$nxt }
+  one <- sl[!duplicated(vapply(sl, function(z) as.integer(z$col), 1L))]
+  ok <- xl_and(xl_filter(req$filter, rowref(req$filter$col)), vapply(one, function(z) if (identical(z$type, "nominal")) paste0(xl_member(rowref(z$col), unlist(lapply(z$cats, function(c) unlist(c$values)))), ">0") else xl_valid(z, rowref(z$col), keys[[as.character(z$col)]]), ""))
+  xl_rows(W, X, h, paste0("IF(", ok, ",1,0)"), 0L); w <- paste0("$", xl_L(h), XL_MARK)
+  xl_rows(W, X, h + 1, paste0("IF(", w, "=1,IF(", xl_member(rowref(sy$col), xl_vals(sy, ev)), ">0,1,0),0)"))
+  for (j in seq_len(k)) { z <- info[[j]]; xl_rows(W, X, h + 1 + j, paste0("IF(", w, "=1,", if (isTRUE(z$dummy)) paste0("IF(", xl_member(rowref(z$slot$col), xl_vals(z$slot, z$level)), ">0,1,0)") else xl_value(z$slot, rowref(z$slot$col), keys[[as.character(z$slot$col)]]), ",0)")) }
+  cc <- function(j) h + if (j == 0) 0 else 1 + j; R1 <- function(c) rg(2, c, X$last, c); cR <- function(j) R1(cc(j)); yR <- R1(h + 1); wR <- R1(h); pr <- function(t) h + k + 2L + t        # pr(t)：t 回目の係数による予測確率の列
+  prob <- function(t, B) xl_rows(W, X, pr(t), paste0("IF(", w, "=1,1/(1+EXP(-(", paste(vapply(0:k, function(j) paste0(B(j), "*$", xl_L(cc(j)), XL_MARK), ""), collapse = "+"), "))),0.5)"), 5L)
+  cells <- res$grids[[1]]$cells; rn <- c(tr_("切片"), names(info)); S_(W, r, s, tr_("回帰係数"), 1L)
+  S_(W, r + 1L, s + 0:8, c("", "B", tr_("標準誤差"), "Wald z", "p", tr_("オッズ比"), tr_("95% 信頼区間の下限"), tr_("上限"), "VIF"), 6L); b0 <- r + 2L; rs <- b0 + p + 1L
+  # 繰り返しの計算は、結果の表の下に置く
+  r <- rs + 13L; S_(W, r, s, tr_("X'X（VIF に使う）"), 1L); for (i in 0:k) for (j in 0:k) F_(W, r + 1L + i, s + j, sprintf("SUMPRODUCT(%s,%s)", cR(i), cR(j)), 4L); XtX <- rg(r + 1L, s, r + p, s + k); r <- r + p + 2L
+  S_(W, r, s, tr_("ニュートン法：新しい係数 = 前の係数 + (X'WX) の逆行列 × X'(y − 予測確率)。W は 予測確率 × (1 − 予測確率)"), 1L); r <- r + 1L; S_(W, r, s + p + 1L, paste0(tr_("係数 "), 0), 6L); S_(W, r, s + 0:k, rn, 6L); N_(W, r + 1L, s + 0:k, 0, 5L); Bp <- r + 1L; prob(0L, function(j) ad(Bp, s + j)); r <- r + 3L
+  for (t in seq_len(NI)) {
+    P <- R1(pr(t - 1L)); S_(W, r, s, sprintf(tr_("%d 回目：X'WX、その逆行列、X'(y − 予測確率)、新しい係数"), t), 1L); H <- rg(r + 1L, s, r + p, s + k); g <- r + 1L; gc <- s + 2L * p + 2L
+    for (i in 0:k) { for (j in 0:k) { F_(W, r + 1L + i, s + j, sprintf("SUMPRODUCT(%s,%s,%s,1-%s)", cR(i), cR(j), P, P), 5L); F_(W, r + 1L + i, s + p + 1L + j, sprintf("INDEX(MINVERSE(%s),%d,%d)", H, i + 1L, j + 1L), 5L) }
+      F_(W, g + i, gc, sprintf("SUMPRODUCT(%s,%s)-SUMPRODUCT(%s,%s)", cR(i), yR, cR(i), P), 5L) }
+    Iv <- s + p + 1L; G <- rg(g, gc, g + k, gc); nb <- r + p + 1L
+    for (j in 0:k) F_(W, nb, s + j, sprintf("%s+SUMPRODUCT(%s,%s)", ad(Bp, s + j), rg(r + 1L, Iv + j, r + p, Iv + j), G), 5L)
+    last <- r; prev <- Bp; Bp <- nb; b <- Bp; prob(t, local({ b <- nb; function(j) ad(b, s + j) })); r <- nb + 2L
+  }
+  z975 <- sprintf("%s(0.975)", FN("NORM.S.INV")); PF <- R1(pr(NI)); n <- xl_stat(W, rs, s, "n", sprintf("SUM(%s)", wR), 0L); n1 <- xl_stat(W, rs + 1L, s, paste0(q(ev), tr_("の人数")), sprintf("SUM(%s)", yR), 0L)
+  for (j in 0:k) {
+    rr <- b0 + j; B <- ad(rr, s + 1); se <- ad(rr, s + 2); S_(W, rr, s, rn[j + 1L], 6L); F_(W, rr, s + 1, ad(Bp, s + j), 5L); F_(W, rr, s + 2, sprintf("SQRT(%s)", ad(last + 1L + j, s + p + 1L + j)), 5L); F_(W, rr, s + 3, paste0(B, "/", se), 5L)
+    F_(W, rr, s + 4, sprintf("2*%s(-ABS(%s),TRUE)", FN("NORM.S.DIST"), ad(rr, s + 3)), 8L); F_(W, rr, s + 5, sprintf("EXP(%s)", B), 5L); F_(W, rr, s + 6, sprintf("EXP(%s-%s*%s)", B, z975, se), 5L); F_(W, rr, s + 7, sprintf("EXP(%s+%s*%s)", B, z975, se), 5L)
+    for (e in 1:7) xl_check(W, paste0("logit[", j, ",", e, "]"), rr, s + e, cells[[j + 1L]][[c(1, 2, 3, 4, 5, 6, 7)[e]]])
+    if (j > 0 && k > 1) { F_(W, rr, s + 8, sprintf("INDEX(MINVERSE(%s),%d,%d)*(SUMPRODUCT(%s,%s)-SUM(%s)^2/%s)", XtX, j + 1L, j + 1L, cR(j), cR(j), cR(j), n), 5L); xl_check(W, paste0("logit vif", j), rr, s + 8, cells[[j + 1L]][[8]]) }
+  }
+  d0 <- xl_stat(W, rs + 2L, s, tr_("逸脱度（説明変数なし）"), sprintf("-2*(%s*LN(%s/%s)+(%s-%s)*LN(1-%s/%s))", n1, n1, n, n, n1, n1, n), 4L)
+  d1 <- xl_stat(W, rs + 3L, s, tr_("逸脱度（このモデル）"), sprintf("-2*SUMPRODUCT(%s,%s*LN(%s)+(1-%s)*LN(1-%s))", wR, yR, PF, yR, PF), 4L)
+  x2 <- xl_stat(W, rs + 4L, s, tr_("尤度比 χ²"), paste0(d0, "-", d1), 5L); xl_stat(W, rs + 5L, s, tr_("自由度"), as.character(k), 0L); xl_stat(W, rs + 6L, s, "p", sprintf("%s(%s,%d)", FN("CHISQ.DIST.RT"), x2, k))
+  cs <- xl_stat(W, rs + 7L, s, "Cox-Snell R²", sprintf("1-EXP(-%s/%s)", x2, n), 5L); xl_stat(W, rs + 8L, s, "Nagelkerke R²", sprintf("%s/(1-EXP(-%s/%s))", cs, d0, n), 5L); xl_stat(W, rs + 9L, s, "AIC", sprintf("%s+2*%d", d1, p), 4L)
+  xl_stat(W, rs + 10L, s, tr_("的中率 (%)"), sprintf("SUMPRODUCT(%s*((%s>=0.5)=(%s=1)))/%s*100", wR, PF, yR, n), 4L)
+  S_(W, rs + 11L, s, tr_("最後の回で係数が動いた幅の最大（0 に近ければ計算が収束している）"), 6L); F_(W, rs + 11L, s + 1, sprintf("SUMPRODUCT(MAX(ABS(%s-%s)))", rg(Bp, s, Bp, s + k), rg(prev, s, prev, s + k)))
+  m <- res$grids[[2]]$cells[[1]]; for (e in 1:7) xl_check(W, paste0("logit fit", e), rs + 3L + e, s + 1, m[[e]])
+  xl_width(W, s, 34); k + NI + 4L + max(10L, 2L * p + 4L)
+}
 
 # ---------------------------------------------------------------- 層別のクロス集計：層ごとのカイ二乗検定と、2×2 のときの CMH 検定
 xl_strat <- function(W, X, req, res, c0, df) {
@@ -682,9 +724,22 @@ xl_strat <- function(W, X, req, res, c0, df) {
     xl_stat(W, r + 3L, c, "p", sprintf("%s(%s,1)", FN("CHISQ.DIST.RT"), st)); xl_check(W, "cmh p", r + 3L, c + 1, res$p)
     xl_stat(W, r + 4L, c, tr_("共通オッズ比（マンテル・ヘンツェル）"), sprintf("SUM(%s)/SUM(%s)", col(8), col(9)), 5L)
     or <- res$grids[[2]]$cells; xl_check(W, "cmh or", r + 4L, c + 1, or[[length(or)]][[1]])
-    xl_note(W, r + 5L, c, tr_("a〜d は 2×2 の表の左上・右上・左下・右下の人数です。共通オッズ比の信頼区間とブレスロー・デイ検定は Excel では再現していません。"))
-    W$notes <- c(W$notes, tr_("共通オッズ比の信頼区間とブレスロー・デイ検定"))
-    xl_width(W, c, 30); c <- c + 11L
+    # 共通オッズ比の 95% 信頼区間（ロビンズ・ブレスロー・グリーンランドの分散）
+    orc <- ad(r + 4L, c + 1); pq <- function(x, y) sprintf("((%s+%s)*IF(%s>1,1/%s,0))", col(x), col(y), col(5), col(5)); P <- pq(1, 4); Q <- pq(2, 3); sR <- sprintf("SUM(%s)", col(8)); sS <- sprintf("SUM(%s)", col(9))
+    sdl <- xl_stat(W, r + 5L, c, tr_("log オッズ比の標準誤差"), sprintf("SQRT(SUMPRODUCT(%s,%s)/(2*%s^2)+SUMPRODUCT(%s*%s+%s*%s)/(2*%s*%s)+SUMPRODUCT(%s,%s)/(2*%s^2))", P, col(8), sR, P, col(9), Q, col(8), sR, sS, Q, col(9), sS), 5L)
+    ci <- or[[length(or)]]; for (e in 1:2) { xl_stat(W, r + 5L + e, c, c(tr_("95% 信頼区間の下限"), tr_("95% 信頼区間の上限"))[e], sprintf("%s*EXP(%s%s(0.975)*%s)", orc, c("-", "")[e], FN("NORM.S.INV"), sdl), 5L); xl_check(W, paste0("cmh ci", e), r + 5L + e, c + 1, ci[[1 + e]]) }
+    # ブレスロー・デイ検定（タロンの補正）：共通オッズ比のもとで期待される a の人数を、層ごとに 2 次方程式で求める
+    S_(W, 4, c + 10:13, c(tr_("E（共通オッズ比のもと）"), tr_("分散"), "a−E", tr_("(a−E)²/分散")), 6L)
+    for (i in seq_len(r - 5L) + 4L) {
+      z <- vapply(1:5, function(j) ad(i, c + j), ""); m1 <- sprintf("(%s+%s)", z[1], z[2]); n1 <- sprintf("(%s+%s)", z[1], z[3]); B <- sprintf("(%s-%s-%s+%s*(%s+%s))", z[5], m1, n1, orc, m1, n1); E <- ad(i, c + 10); V <- ad(i, c + 11)
+      F_(W, i, c + 10, sprintf("IF(%s>1,2*%s*%s*%s/(%s+SQRT(%s^2+4*(1-%s)*%s*%s*%s)),0)", z[5], orc, m1, n1, B, B, orc, orc, m1, n1), 4L)
+      F_(W, i, c + 11, sprintf("IF(%s>1,1/(1/%s+1/(%s-%s)+1/(%s-%s)+1/(%s-%s-%s+%s)),0)", z[5], E, m1, E, n1, E, z[5], m1, n1, E), 4L)
+      F_(W, i, c + 12, sprintf("IF(%s>1,%s-%s,0)", z[5], z[1], E), 4L); F_(W, i, c + 13, sprintf("IF(%s>1,%s^2/%s,0)", z[5], ad(i, c + 12), V), 4L)
+    }
+    bd <- res$grids[[3]]$cells[[1]]; bs <- xl_stat(W, r + 9L, c, tr_("ブレスロー・デイ検定（タロンの補正）χ²"), sprintf("SUM(%s)-SUM(%s)^2/SUM(%s)", col(13), col(12), col(11)), 5L); xl_check(W, "bd chi", r + 9L, c + 1, bd[[1]])
+    bf <- xl_stat(W, r + 10L, c, tr_("自由度"), sprintf('COUNTIF(%s,">1")-1', col(5)), 0L); xl_stat(W, r + 11L, c, "p", sprintf("%s(%s,%s)", FN("CHISQ.DIST.RT"), bs, bf)); xl_check(W, "bd p", r + 11L, c + 1, bd[[3]])
+    xl_note(W, r + 12L, c, tr_("a〜d は 2×2 の表の左上・右上・左下・右下の人数です。"))
+    xl_width(W, c, 30); c <- c + 15L
   } else W$notes <- c(W$notes, tr_("一般化したコクラン・マンテル・ヘンツェル検定（3×2 以上の表）"))
   c - c0
 }
@@ -701,28 +756,38 @@ xl_comptab <- function(W, X, req, res, c0, df) {
     nw <- W$checks[seq_along(W$checks) > n0]; hit <- Filter(function(z) grepl(" p$", z$label), nw); if (length(hit)) pc[i] <- hit[[length(hit)]]$cell
   }
   S_(W, 3, c0 + 0:2, c(tr_("項目"), "p", tr_("補正後の p（ホルム法）")), 6L); S_(W, 3 + seq_len(k), c0, vapply(vs, function(v) v$label, ""), 6L); pR <- rg(4, c0 + 1L, 3 + k, c0 + 1L)
-  for (i in which(!is.na(pc))) { F_(W, 3 + i, c0 + 1L, pc[i], 8L); F_(W, 3 + i, c0 + 2L, sprintf('MIN(1,SUMPRODUCT(MAX((%s<=%s)*(COUNT(%s)-COUNTIF(%s,"<"&%s))*%s)))', pR, ad(3 + i, c0 + 1L), pR, pR, pR, pR), 8L); xl_check(W, paste0("comptab holm[", i, "]"), 3 + i, c0 + 2L, res$chk$pa[i]) }
+  for (i in which(!is.na(pc))) { F_(W, 3 + i, c0 + 1L, pc[i], 8L); F_(W, 3 + i, c0 + 2L, sprintf('MIN(1,SUMPRODUCT(MAX((%s<=%s)*(COUNT(%s)-COUNTIF(%s,"<"&%s*(1-1E-12)))*%s)))', pR, ad(3 + i, c0 + 1L), pR, pR, pR, pR), 8L); xl_check(W, paste0("comptab holm[", i, "]"), 3 + i, c0 + 2L, res$chk$pa[i]) }
   xl_note(W, k + 5, c0, tr_("p は、右に並べた項目ごとの計算の値です。")); xl_width(W, c0, 30); c - c0
 }
 # 相関の一覧（ピアソン）：右に補助の列（値）を書き、CORREL で計算する
 xl_cormat <- function(W, X, req, res, c0) {
-  if (identical(opt(req, "method", "pearson"), "spearman")) { W$notes <- c(W$notes, tr_("相関の一覧（スピアマン）")); return(0L) }
-  vs <- req$slots$items$vars; k <- length(vs); h <- c0; s <- c0 + k + 1L; r <- 3L; keys <- list(); labs <- vapply(vs, function(v) v$label, "")
+  # スピアマン：値の右に順位の列を足し、順位どうしの CORREL を求める。無回答があると組ごとに答えた人が違うので、順位も組ごとに付け直す
+  sp <- identical(opt(req, "method", "pearson"), "spearman"); vs <- req$slots$items$vars; k <- length(vs); h <- c0; ns <- vapply(res$grids[[1]]$cells, function(z) as.numeric(z[[1]]), 0)
+  same <- isTRUE(opt(req, "listwise", FALSE)) || (length(unique(ns)) == 1 && ns[1] == res$n$total); nr <- if (!sp) 0L else if (same) k else k * (k - 1L); s <- c0 + k + nr + 1L; r <- 3L; keys <- list(); labs <- vapply(vs, function(v) v$label, "")
   xl_helphead(W, h, paste0(tr_("値："), labs))
   for (i in seq_len(k)) if (!identical(vs[[i]]$type, "numeric")) { kk <- xl_keys(W, r, s, vs[[i]], paste0(tr_("得点："), labs[i])); keys[[as.character(i)]] <- kk; r <- kk$nxt }
   vok <- vapply(seq_len(k), function(i) xl_valid(vs[[i]], rowref(vs[[i]]$col), keys[[as.character(i)]]), ""); flt <- xl_filter(req$filter, rowref(req$filter$col)); lw <- isTRUE(opt(req, "listwise", FALSE))
   for (i in seq_len(k)) xl_rows(W, X, h + i - 1L, paste0("IF(", xl_and(flt, if (lw) vok else vok[i]), ",", xl_value(vs[[i]], rowref(vs[[i]]$col), keys[[as.character(i)]]), ',"")'))
-  cr <- function(i) rg(2, h + i - 1L, X$last, h + i - 1L); R <- matrix(NA, k, k); R[lower.tri(R)] <- res$chk$R; P <- matrix(NA, k, k); P[lower.tri(P)] <- res$chk$P
-  S_(W, r, s + 0:3, c("r", "n", tr_("平均"), tr_("標準偏差")), 6L); S_(W, r, s + 3L + seq_len(k - 1L), labs[-k], 6L); S_(W, r + k + 2L, s, "p", 6L); S_(W, r + k + 2L, s + 3L + seq_len(k - 1L), labs[-k], 6L)
+  cr <- function(i) rg(2, h + i - 1L, X$last, h + i - 1L); rk <- function(i, j) cr(i)                  # rk(i, j)：変数 j との相関を求めるときに使う、変数 i の列
+  if (sp) {
+    rc <- function(i, j) h + k + if (same) i - 1L else (i - 1L) * (k - 1L) + (if (j > i) j - 1L else j) - 1L; rk <- function(i, j) rg(2, rc(i, j), X$last, rc(i, j))
+    for (i in seq_len(k)) for (j in if (same) i else setdiff(seq_len(k), i)) {
+      x <- paste0("$", xl_L(h + i - 1L), XL_MARK); z <- paste0("$", xl_L(h + j - 1L), XL_MARK); S_(W, 1, rc(i, j), if (same) paste0(tr_("順位："), labs[i]) else paste0(tr_("順位："), labs[i], tr_("（"), labs[j], tr_("にも答えた人）")), 6L)
+      xl_rows(W, X, rc(i, j), if (same) sprintf('IF(ISNUMBER(%s),%s(%s,%s,1),"")', x, FN("RANK.AVG"), x, cr(i))
+        else sprintf('IF(ISNUMBER(%s)*ISNUMBER(%s),SUMPRODUCT(ISNUMBER(%s)*ISNUMBER(%s)*(%s<%s))+(SUMPRODUCT(ISNUMBER(%s)*(%s=%s))+1)/2,"")', x, z, cr(i), cr(j), cr(i), x, cr(j), cr(i), x))
+    }
+  }
+  R <- matrix(NA, k, k); R[lower.tri(R)] <- res$chk$R; P <- matrix(NA, k, k); P[lower.tri(P)] <- res$chk$P
+  S_(W, r, s + 0:3, c(if (sp) tr_("ρ（順位の相関係数）") else "r", "n", tr_("平均"), tr_("標準偏差")), 6L); S_(W, r, s + 3L + seq_len(k - 1L), labs[-k], 6L); S_(W, r + k + 2L, s, "p", 6L); S_(W, r + k + 2L, s + 3L + seq_len(k - 1L), labs[-k], 6L)
   for (i in seq_len(k)) {
     a <- r + i; b <- r + k + 2L + i; S_(W, a, s, labs[i], 6L); S_(W, b, s, labs[i], 6L); F_(W, a, s + 1L, sprintf("COUNT(%s)", cr(i)), 0L); F_(W, a, s + 2L, sprintf("AVERAGE(%s)", cr(i)), 5L); F_(W, a, s + 3L, sprintf("%s(%s)", FN("STDEV.S"), cr(i)), 5L)
-    for (j in seq_len(i - 1L)) { cc <- s + 3L + j; F_(W, a, cc, sprintf("CORREL(%s,%s)", cr(i), cr(j)), 5L); xl_check(W, paste0("cormat r[", i, ",", j, "]"), a, cc, R[i, j])
+    for (j in seq_len(i - 1L)) { cc <- s + 3L + j; F_(W, a, cc, sprintf("CORREL(%s,%s)", rk(i, j), rk(j, i)), 5L); xl_check(W, paste0("cormat r[", i, ",", j, "]"), a, cc, R[i, j])
       n <- sprintf("SUMPRODUCT(ISNUMBER(%s)*ISNUMBER(%s))", cr(i), cr(j)); F_(W, b, cc, sprintf("%s(ABS(%s)*SQRT((%s-2)/(1-%s^2)),%s-2)", FN("T.DIST.2T"), ad(a, cc), n, ad(a, cc), n), 8L); xl_check(W, paste0("cormat p[", i, ",", j, "]"), b, cc, P[i, j]) }
   }
-  xl_width(W, s, 30); 2L * k + 6L
+  xl_width(W, s, 30); 2L * k + nr + 6L
 }
 # 回答者の属性の表：人数・割合・平均・標準偏差（検定は、設問ごとの解析で確かめる）
-xl_table1 <- function(W, X, req, res, c0) {
+xl_table1 <- function(W, X, req, res, c0, df) {
   sg <- req$slots$g; flt <- xl_filter(req$filter, X$rng(req$filter$col)); hd <- unlist(res$grids[[1]]$cols)
   gl <- if (is.null(sg)) character(0) else { l <- xl_levels(sg); l[vapply(l, function(z) any(startsWith(hd, paste0(z, tr_("（n = ")))), TRUE)] }
   Gm <- vapply(gl, function(l) xl_member(X$rng(sg$col), xl_vals(sg, l)), ""); C <- c(if (length(gl)) paste0("((", paste(Gm, collapse = "+"), ")>0)") else "1", Gm); nm <- c(tr_("全体"), gl); G <- length(C); r <- 3L
@@ -731,7 +796,7 @@ xl_table1 <- function(W, X, req, res, c0) {
     y <- X$rng(v$col); S_(W, r, c0, v$label, 1L)
     if (identical(v$type, "numeric")) {
       for (i in seq_len(G)) { cd <- paste0(paste(c(C[i], paste0("ISNUMBER(", y, ")"), flt), collapse = "*"), "*1"); m <- ad(r, c0 + i); F_(W, r, c0 + i, sprintf("SUMPRODUCT(%s,%s)/SUMPRODUCT(%s)", cd, y, cd), 5L); F_(W, r, c0 + G + i, sprintf("SQRT(SUMPRODUCT(%s,(%s-%s)^2)/(SUMPRODUCT(%s)-1))", cd, y, m, cd), 5L) }
-      z <- suppressWarnings(as.numeric(sub(" .*", "", res$grids[[1]]$cells[[match(paste0(v$label, tr_("、平均（標準偏差）")), unlist(res$grids[[1]]$rows))]][[1]]))); if (!is.na(z)) xl_check(W, paste0("table1 mean ", v$label), r, c0 + 1L, z)
+      f <- apply_filter(df, req$filter) & (if (is.null(sg)) TRUE else !is.na(slot_factor(df, sg))); xl_check(W, paste0("table1 mean ", v$label), r, c0 + 1L, mean(slot_score(df[f, , drop = FALSE], v), na.rm = TRUE))
       r <- r + 1L; next
     }
     r <- r + 1L; mt <- identical(v$type, "multi"); lv <- xl_levels(v); r1 <- r; ans <- if (mt) paste0("(", y, '<>"")') else xl_member(y, unlist(lapply(v$cats, function(c) unlist(c$values)))); base <- r + length(lv)
@@ -740,22 +805,47 @@ xl_table1 <- function(W, X, req, res, c0) {
       F_(W, r, c0 + seq_len(G), vapply(C, function(g) xl_count(c(M, g, flt)), ""), 0L); F_(W, r, c0 + G + seq_len(G), vapply(seq_len(G), function(i) sprintf("%s/%s*100", ad(r, c0 + i), ad(base, c0 + i)), ""), 4L); r <- r + 1L }
     S_(W, r, c0, sub_row(tr_("回答者数")), 6L); F_(W, r, c0 + seq_len(G), vapply(C, function(g) xl_count(c(ans, g, flt)), ""), 0L); r <- r + 1L
   }
-  if (G > 1 && isTRUE(opt(req, "test", TRUE))) W$notes <- c(W$notes, tr_("回答者の属性の表の検定（設問ごとの解析を作ると、その計算を確かめられます）"))
-  xl_width(W, c0, 34); 2L * G + 2L
+  xl_width(W, c0, 34); used <- 2L * G + 2L
+  if (G < 2 || !isTRUE(opt(req, "test", TRUE))) return(used)
+  # 検定：設問ごとの計算を右に並べ、その p を集めてホルム法で補正する
+  vs <- req$slots$items$vars; p <- res$chk$p; pc <- rep(NA_character_, length(vs)); c <- c0 + used
+  for (i in which(!is.na(p))) {
+    v <- vs[[i]]; q2 <- list(slots = list(g = sg, y = v), filter = req$filter, opts = req$opts[c("alpha", "lead0")]); r2 <- NULL
+    if (identical(v$type, "nominal")) { q2$slots <- list(a = v, b = sg); r2 <- tryCatch(run_analysis(df, c(list(type = "chisq"), q2)), error = function(e) NULL); if (is.null(r2)) next
+      E <- unlist(r2$xtab$expected); q2$type <- if (any(E < 5)) "fisher" else "chisq"; if (q2$type == "fisher") r2 <- run_analysis(df, q2) }
+    else for (ty in if (identical(v$type, "numeric")) c("ttest", "anova") else c("mwu", "kw")) if (is.null(r2)) { q2$type <- ty; r2 <- tryCatch(run_analysis(df, q2), error = function(e) NULL) }
+    if (is.null(r2)) next
+    n0 <- length(W$checks); S_(W, 1, c + switch(q2$type, ttest = , anova = 4L, mwu = , kw = 3L, 0L), paste0(v$label, tr_("（"), r2$test, tr_("）")), 1L); c <- c + XL_WRITERS[[q2$type]](W, X, q2, r2, c) + 1L
+    hit <- Filter(function(z) grepl(" p$", z$label), W$checks[seq_along(W$checks) > n0]); if (length(hit)) pc[i] <- hit[[length(hit)]]$cell
+  }
+  r <- r + 1L; k <- length(vs); S_(W, r, c0 + 0:2, c(tr_("検定"), "p", tr_("補正後の p（ホルム法）")), 6L); S_(W, r + seq_len(k), c0, vapply(vs, function(v) v$label, ""), 6L); pR <- rg(r + 1L, c0 + 1L, r + k, c0 + 1L); full <- !any(!is.na(p) & is.na(pc))
+  for (i in which(!is.na(pc))) { F_(W, r + i, c0 + 1L, pc[i], 8L); xl_check(W, paste0("table1 test[", i, "]"), r + i, c0 + 1L, p[i])
+    if (full) { F_(W, r + i, c0 + 2L, sprintf('MIN(1,SUMPRODUCT(MAX((%s<=%s)*(COUNT(%s)-COUNTIF(%s,"<"&%s*(1-1E-12)))*%s)))', pR, ad(r + i, c0 + 1L), pR, pR, pR, pR), 8L); xl_check(W, paste0("table1 holm[", i, "]"), r + i, c0 + 2L, res$chk$pa[i]) } }
+  xl_note(W, r + k + 1L, c0, if (full) tr_("p は、右に並べた設問ごとの計算の値です。") else tr_("一部の設問の検定を Excel の関数で再現できないため、ホルム法の補正は載せていません。"))
+  c - c0
 }
 # 設問 × グループの集計
 xl_freqgroup <- function(W, X, req, res, c0) {
-  s <- req$slots$items; sg <- req$slots$g; flt <- xl_filter(req$filter, X$rng(req$filter$col)); cols <- unlist(s$cols); rown <- unlist(res$xtab$rows); coln <- unlist(res$xtab$cols); gl <- unlist(res$fig$disp); nG <- length(gl) / length(cols)
+  s <- req$slots$items; sg <- req$slots$g; cols <- unlist(s$cols); rown <- unlist(res$xtab$rows); coln <- unlist(res$xtab$cols); tie <- xl_tiecol(W, X, req, c0 + length(coln) + 3); flt <- c(xl_filter(req$filter, X$rng(req$filter$col)), tie$rng); gl <- unlist(res$fig$disp); nG <- length(gl) / length(cols)
   t1 <- xl_table(W, 4, c0, tr_("設問 ＼ 回答"), rown, coln, function(i, j) xl_count(c(xl_member(X$rng(cols[(i - 1) %/% nG + 1]), xl_vals(s, coln[j])), xl_member(X$rng(sg$col), xl_vals(sg, gl[i])), flt)))
   S_(W, 3, c0, tr_("人数"), 1L); r <- t1$nxt; S_(W, r, c0, tr_("行の割合 (%)"), 1L)
   xl_table(W, r + 1, c0, "", rown, coln, function(i, j) paste0(t1$cell(i, j), "/", t1$rtot(i), "*100"), FALSE, 4L)
   for (i in seq_along(rown)) xl_check(W, paste0("itemsg n[", i, "]"), 4 + i, c0 + length(coln) + 1, sum(res$xtab$count[i, ]))
-  xl_width(W, c0, 34); length(coln) + 3L
+  xl_width(W, c0, 34); length(coln) + 3L + !is.null(tie)
 }
 XL_WRITERS <- list(comptab = xl_comptab, cormat = xl_cormat, table1 = xl_table1, freq = xl_freq, freqmulti = function(W, X, req, res, c0) if (is.null(req$slots$g)) xl_freqmulti(W, X, req, res, c0) else xl_freqgroup(W, X, req, res, c0), chisq = function(W, X, req, res, c0) xl_crosstab(W, X, req, res, c0, "chisq"), fisher = function(W, X, req, res, c0) xl_crosstab(W, X, req, res, c0, "fisher"),
                    mwu = function(W, X, req, res, c0) xl_rank(W, X, req, res, c0, FALSE), kw = function(W, X, req, res, c0) xl_rank(W, X, req, res, c0, TRUE),
                    spearman = xl_spearman, wsr = xl_wsr, mcnemar = xl_mcnemar, trend = xl_trend, multi = xl_multi,
                    numsum = xl_numsum, ttest = xl_ttest, anova = xl_anova, pairedt = xl_pairedt, pearson = xl_pearson, alpha = xl_alpha, timeline = xl_timeline, ca = xl_ca, strat = xl_strat, reg = xl_reg, logit = xl_logit)
+
+# 「同順位を含む回答を除く」：同じ順位を 2 つ以上の項目に付けた行を 0、ほかを 1 にする補助の列（使わないときは NULL）
+xl_tiecol <- function(W, X, req, c) {
+  s <- req$slots$items; cols <- unlist(s$cols); lev <- xl_levels(s)
+  if (!isTRUE(opt(req, "excltie", FALSE)) || is.null(rank_levels(lev, length(cols)))) return(NULL)
+  S_(W, 1, c, tr_("同順位なし（1）"), 6L)
+  xl_rows(W, X, c, paste0("IF(", xl_and(vapply(lev, function(l) paste0(paste(vapply(cols, function(j) xl_member(rowref(j), xl_vals(s, l)), ""), collapse = "+"), "<=1"), "")), ",1,0)"), 0L)
+  list(rng = rg(2, c, X$last, c), row = paste0("$", xl_L(c), XL_MARK, "=1"))
+}
 
 # items：list(list(name = 解析の名前, req = 解析の設定), …)
 build_excel <- function(df, items) {
