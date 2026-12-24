@@ -559,7 +559,7 @@
   }
   function sectionBody(tab, res) {
     var d = A.def(tab.type), h = '';
-    if (!A.tabReady(tab)) return '<div class="md-qintro"><b>' + esc(d.name) + _t('</b>　{0}</div>{1}<div class="md-hint" style="margin:6px 0 4px">設問を選ぶと、すぐに結果（p 値・表・図・報告書の文）が出ます。選択肢の名前やまとめ方、除外、絞り込みは、右の作業ウィンドウで設定できます。</div>', esc(d.desc), qselHtml(tab));
+    if (!A.tabReady(tab)) return '<div class="md-qintro"><b>' + esc(d.name) + _t('</b>　{0}</div>{1}<div class="md-hint" style="margin:6px 0 4px">設問を選ぶと、すぐに結果（p 値・表・図・説明文）が出ます。選択肢の名前やまとめ方、除外、絞り込みは、右の作業ウィンドウで設定できます。</div>', esc(d.desc), qselHtml(tab));
     h += qselHtml(tab);
     if (!res) return h + _t('<div class="md-empty">計算しています。</div>');
     if (!res.ok) return h + '<ul class="md-notes"><li class="err">' + esc(res.message || _t('計算できませんでした。')) + '</li></ul>';
@@ -587,9 +587,9 @@
       h += '</div></div>';
     }
     var edited = tab.reportText !== null, stale = edited && tab.reportBase && tab.reportBase !== res.report;
-    h += _t('<div class="md-block"><div class="md-block-head">報告書の文（定型文）<span class="md-sp">{0}<button class="md-btn md-btn-sm" data-act="textCopyAt" data-arg="{1}">コピー</button></span></div><div class="md-block-body">', edited ? '<button class="md-btn md-btn-sm" data-act="resetTextAt" data-arg="' + tab.id + _t('" data-tip="結果から作った定型文に戻します。">定型文に戻す</button>') : '', tab.id) +
+    h += _t('<div class="md-block"><div class="md-block-head">結果の説明文<span class="md-sp">{0}<button class="md-btn md-btn-sm" data-act="textCopyAt" data-arg="{1}">コピー</button></span></div><div class="md-block-body">', edited ? '<button class="md-btn md-btn-sm" data-act="resetTextAt" data-arg="' + tab.id + _t('" data-tip="結果から作った定型文に戻します。">定型文に戻す</button>') : '', tab.id) +
       (stale ? _t('<ul class="md-notes"><li>この文を書き換えたあとで結果が変わりました。数値が合っているか確かめるか、「定型文に戻す」を押してください。</li></ul>') : '') +
-      '<textarea class="md-in" data-auto data-reptext="' + tab.id + '" rows="3">' + esc(edited ? tab.reportText : res.report) + '</textarea></div></div>';
+      '<textarea class="md-in" data-auto data-reptext="' + tab.id + '" rows="3">' + esc(edited ? tab.reportText : res.report) + '</textarea>' + _t('<p class="md-hint" style="margin:4px 0 0">AI に読み解いてもらうための詳しい文です。論文やレポートには自分の言葉で書いてください。</p>') + '</div></div>';
     var notes = (res.notes || []).slice(0, res.suggest === 'fisher' ? -1 : undefined);
     if (notes.length) h += '<ul class="md-notes">' + notes.map(function (nn) { return '<li class="info">' + esc(nn) + '</li>'; }).join('') + '</ul>';
     return h;
@@ -680,7 +680,7 @@
   }
   function reportHtml() {
     var n = repItems().length;
-    return '<div class="md-page"><div class="md-doc"><input class="md-doctitle" type="text" data-set="proj.title" value="' + esc(S.P.title) + _t('" data-tip="報告書の題名です。"><div class="md-meta">☑ を付けた {0} 件の解析を上から順にまとめています。PDF には図と表も入ります。文は各解析の「報告書の文」で書き換えられます。<span class="md-row" style="margin-top:6px"><button class="md-btn md-btn-primary" data-act="repPdf">PDF で保存（図・表を含む）</button><button class="md-btn" data-act="repDocx">Word で保存</button><button class="md-btn" data-act="repTxt">テキストで保存</button><button class="md-btn" data-act="repCopy">全文をコピー</button><button class="md-btn" data-view="analysis">解析に戻る</button></span></div>', n) +
+    return '<div class="md-page"><div class="md-doc"><input class="md-doctitle" type="text" data-set="proj.title" value="' + esc(S.P.title) + _t('" data-tip="報告書の題名です。"><div class="md-meta">☑ を付けた {0} 件の解析を上から順にまとめています。PDF には図と表も入ります。文は AI に読み解いてもらうための詳しい文です。論文やレポートには自分の言葉で書いてください。<span class="md-row" style="margin-top:6px"><button class="md-btn md-btn-primary" data-act="repPdf">PDF で保存（図・表を含む）</button><button class="md-btn" data-act="repDocx">Word で保存</button><button class="md-btn" data-act="repTxt">テキストで保存</button><button class="md-btn" data-act="repCopy">全文をコピー</button><button class="md-btn" data-view="analysis">解析に戻る</button></span></div>', n) +
       '<pre class="md-reportpre">' + esc(reportPlain()) + '</pre></div></div>';
   }
 

@@ -1,6 +1,6 @@
 # CrossTab Studio　困ったときの対処（AI・サポート向け）
 
-<!-- tools/gen_troubleshoot.py が、この原稿（tools/troubleshooting_src.md）と解析の登録情報から作る。TROUBLESHOOTING.md を直接直さない。版 0.21.0 -->
+<!-- tools/gen_troubleshoot.py が、この原稿（tools/troubleshooting_src.md）と解析の登録情報から作る。TROUBLESHOOTING.md を直接直さない。版 0.21.1 -->
 
 利用者から「やりたい図や解析が作れない」と相談されたときに、AI や担当者が原因を特定して答えるための記録です。アプリを AI・スクリプトから操作する方法は [AGENTS.md](AGENTS.md) にあります。
 
