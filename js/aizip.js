@@ -29,19 +29,19 @@
   function msg() { return (st.plan ? '' : _t('知りたいこと：（ここに調べたいことを書く）') + '\n') + _t('添付のZIPを展開し、00_READ_FIRST_AI.mdを読んで、その手順で進めてください。'); }
   function view() {
     var d = document.getElementById('md_az'); if (!d) return;
-    d.innerHTML = _t('<p>研究計画に沿った解析を AI に進めさせるためのファイルを作ります。計算・図・報告書はこのアプリのプログラムが作ります。</p>') +
+    d.innerHTML = _t('<p>回答・研究計画書・アプリのプログラムを 1 つのファイル（ZIP）にまとめます。AI との会話に添付すると、AI が研究計画に沿ってこのアプリのプログラムを動かします。</p>') +
       _t('<div class="md-sec-title">1. 回答のファイル</div>') + '<div class="md-az-row"><button class="md-btn" data-act="aiZipData">' + _t('ファイルを選ぶ') + '</button><span>' + (st.name ? esc(st.name) + _t('（回答 {0} 件）', st.rows.length - 1) : _t('CSV か Excel')) + '</span></div>' +
       (st.pii.length ? _t('<p class="md-az-warn">個人が分かる情報かもしれない列があります。☑ の列は空欄にして入れます。</p>') + st.pii.map(function (p, i) { return '<label class="md-check"><input type="checkbox" data-az="' + i + '"' + (p.off ? '' : ' checked') + '> ' + esc(p.h.slice(0, 60)) + '</label>'; }).join('') : '') +
       _t('<div class="md-sec-title">2. 研究計画書</div>') + '<div class="md-az-row"><button class="md-btn" data-act="aiZipPlan">' + _t('ファイルを選ぶ') + '</button><span>' + (st.plan ? esc(st.plan.name) : _t('Word・PDF・テキスト')) + '</span></div>' +
       _t('<p class="md-az-warn">入れたファイルは AI の会社に送られます。先生や調査の責任者に確認してから渡してください。</p>') +
-      (st.blob ? _t('<div class="md-sec-title">3. AI に送る</div><p>ZIP を保存して AI の新しい会話に添付し、次の文を送ります。</p>') + '<textarea id="md_az_msg" rows="' + (st.plan ? 2 : 3) + '" readonly>' + esc(msg()) + '</textarea><div class="md-az-row"><button class="md-btn md-btn-primary" data-act="aiZipSave">' + _t('ZIP を保存（{0} MB）', (st.blob.size / 1e6).toFixed(1)) + '</button><button class="md-btn" data-act="aiZipCopy">' + _t('文をコピー') + '</button></div>'
-        : '<div class="md-az-row"><button class="md-btn md-btn-primary" data-act="aiZipMake"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? esc(st.busy) : _t('ZIP を作る')) + '</button><span>' + (st.rows || st.plan ? '' : _t('ファイルを選ばずに作り、あとから AI に渡すこともできます。')) + '</span></div>') +
+      (st.blob ? _t('<div class="md-sec-title">3. AI に送る</div><p>ファイルを保存して AI の新しい会話に添付し、次の文を送ります。</p>') + '<textarea id="md_az_msg" rows="' + (st.plan ? 2 : 3) + '" readonly>' + esc(msg()) + '</textarea><div class="md-az-row"><button class="md-btn md-btn-primary" data-act="aiZipSave">' + _t('ファイルを保存（{0} MB）', (st.blob.size / 1e6).toFixed(1)) + '</button><button class="md-btn" data-act="aiZipCopy">' + _t('文をコピー') + '</button></div>'
+        : '<div class="md-az-row"><button class="md-btn md-btn-primary" data-act="aiZipMake"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? esc(st.busy) : _t('ファイルを作る')) + '</button><span>' + (st.rows || st.plan ? '' : _t('回答と研究計画書は、あとから AI に渡すこともできます。')) + '</span></div>') +
       (st.err ? '<p class="md-az-warn" role="alert">' + esc(st.err) + '</p>' : '');
   }
   Object.assign(A.act, {
     aiZip: function () {
       st = { name: '', rows: null, pii: [], plan: null, blob: null, busy: '', err: '' };
-      A.modal(_t('AI 用 ZIP を作る'), '<div id="md_az"></div>', '<button class="md-btn" data-act="manual" data-arg="ai">' + _t('使い方') + '</button>', 600); view();
+      A.modal(_t('AI に渡すファイルを作る'), '<div id="md_az"></div>', '<button class="md-btn" data-act="manual" data-arg="ai">' + _t('使い方') + '</button>', 600); view();
       document.getElementById('md_az').addEventListener('change', function (e) { if (e.target.dataset.az) { st.pii[+e.target.dataset.az].off = !e.target.checked; st.blob = null; view(); } });
     },
     aiZipData: async function () {
@@ -72,8 +72,8 @@
         }
         if (me.plan) files.push({ name: A.safeName(me.plan.name), data: me.plan.data });
         var z = await A.zip(files); me.blob = z;
-        if (z.size > MAX) me.err = _t('ZIP が 30 MB を超えました。AI に添付できないことがあります。研究計画書の画像を減らしてください。');
-      } catch (e) { me.err = _t('ZIP を作れませんでした。通信を確かめてもう一度押してください。（{0}）', (e && e.message) || String(e)); }
+        if (z.size > MAX) me.err = _t('ファイルが 30 MB を超えました。AI に添付できないことがあります。研究計画書の画像を減らしてください。');
+      } catch (e) { me.err = _t('ファイルを作れませんでした。通信を確かめてもう一度押してください。（{0}）', (e && e.message) || String(e)); }
       me.busy = ''; if (st === me) view();
     },
     aiZipSave: function () { return A.saveBlob(st.blob, st.rows ? _t('AI解析用.zip') : 'CrossTabStudio_AI.zip', 'ZIP', '.zip'); },

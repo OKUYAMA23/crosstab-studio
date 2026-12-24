@@ -473,3 +473,5 @@ body.md-moving, body.md-moving * { cursor: move !important; user-select: none; }
 .md-az-warn { color: #C00000; margin: 6px 0; }
 #md_az textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid var(--rule-d); border-radius: 3px; resize: vertical; }
 .md-pane-help { font-weight: 700; }
+/* 日本語の文を文節の区切りで改行する（対応していないブラウザーでは、これまでどおり） */
+.md-modal-body, .md-drop, .md-pane-body, .md-man-body { word-break: auto-phrase; }

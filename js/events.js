@@ -334,7 +334,7 @@
       var r = el.getBoundingClientRect();
       menu(r.left, r.bottom, [{ name: _t('CSV を開く'), key: 'Ctrl+O', run: act.openCsv }, { name: _t('プロジェクトを開く'), run: act.openProject }, '-',
         { name: _t('上書き保存'), key: 'Ctrl+S', run: act.save, off: !S.data }, { name: _t('名前を付けて保存'), run: act.saveAs, off: !S.data }, { name: _t('プロジェクトをファイルに書き出す'), run: act.projFile, off: !S.data }, '-',
-        { name: _t('書き出す…'), run: act.exportDlg, off: !S.data }].concat(window.CTS_WEB ? [{ name: _t('AI 用 ZIP を作る…'), run: act.aiZip }] : [], ['-', { name: _t('使い方'), key: 'F1', run: function () { act.manual(); } }, { name: _t('設定'), run: act.settings }, { name: _t('このアプリについて'), run: act.about }, { name: _t('ご意見・不具合'), run: act.feedback }]));
+        { name: _t('書き出す…'), run: act.exportDlg, off: !S.data }].concat(window.CTS_WEB ? [{ name: _t('AI に渡すファイルを作る…'), run: act.aiZip }] : [], ['-', { name: _t('使い方'), key: 'F1', run: function () { act.manual(); } }, { name: _t('設定'), run: act.settings }, { name: _t('このアプリについて'), run: act.about }, { name: _t('ご意見・不具合'), run: act.feedback }]));
     },
     newAnalysis: function () {
       if (!S.data) { A.toast(_t('先に CSV ファイルを入れてください。'), true); return; }

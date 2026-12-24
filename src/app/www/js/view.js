@@ -307,7 +307,7 @@
       rbSmall({ act: 'dupTab', name: _t('複製'), ic: 'dup', tip: _t('選んだ解析と同じ設定の解析をもう 1 つ作ります。'), off: noTab }),
       rbSmall({ act: 'delTab', name: _t('削除'), ic: 'del', tip: _t('選んだ解析を削除します（元に戻せます）。'), off: noTab }));
     var bExport = rbLarge({ act: 'exportDlg', name: _t('書き出す'), ic: 'exportall', tip: _t('報告書（PDF・Word・テキスト）、図、Excel、R のコード、プロジェクトのどれで書き出すかを選んで保存します。'), off: !has });
-    h.home = gFile + gEdit + rbGroup(_t('解析'), bNew, sEditAn, sOrder, sFold) + rbGroup(_t('書き出し'), bExport, window.CTS_WEB ? rbLarge({ act: 'aiZip', name: _t('AI 用 ZIP'), ic: 'aizip', tip: _t('研究計画に沿った解析を AI に進めさせるための ZIP を作ります。') }) : '') + rbGroup(_t('案内'), rbLarge({ act: 'manual', name: _t('使い方'), ic: 'manual', tip: _t('すべての操作の説明を開きます（F1）。') }));
+    h.home = gFile + gEdit + rbGroup(_t('解析'), bNew, sEditAn, sOrder, sFold) + rbGroup(_t('書き出し'), bExport, window.CTS_WEB ? rbLarge({ act: 'aiZip', name: _t('AI 用ファイル'), ic: 'aizip', tip: _t('回答・研究計画書・アプリのプログラムを、AI に渡す 1 つのファイルにまとめます。') }) : '') + rbGroup(_t('案内'), rbLarge({ act: 'manual', name: _t('使い方'), ic: 'manual', tip: _t('すべての操作の説明を開きます（F1）。') }));
     var sv = S.ui.selVar !== null ? A.v(S.ui.selVar) : null;
     h.data = rbGroup(_t('取り込み'), rbLarge({ act: 'openCsv', name: _t('CSV を開く'), ic: 'csv', tip: _t('回答の CSV ファイル、または Excel ファイル（.xlsx。1 枚目のシート）を選んで読み込みます（Ctrl+O）。') }),
       rbLarge({ act: 'replaceCsv', name: _t('差し替え'), ic: 'refresh', tip: _t('回答が増えた新しい CSV（または Excel ファイル）に差し替えます。同じ質問の列には、解析の設定を引き継ぎます。'), off: !has }),
