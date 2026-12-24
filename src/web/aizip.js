@@ -27,10 +27,9 @@
       return PII.test(h.trim()) || (v.length && m > v.length * .3) ? { j: j, h: h } : null;
     }).filter(Boolean);
   }
-  // 回答のファイルの種類。形が違うサイトに対応するときは、ここに足す
+  // 回答のファイルの種類。形が違うサイトに対応するときは、ここに足す（2 つ以上になると、画面に選ぶ欄が出る）
   var SOURCES = [
-    { id: 'gform', name: _k('Google フォーム'), url: true, accept: '.csv,.tsv,.txt,.xlsx,.xlsm', read: function (r) { return r; }, hint: _k('フォームの「回答」→「スプレッドシートにリンク」→「ファイル」→「ダウンロード」→「カンマ区切り形式（.csv）」で作ったファイルです。') },
-    { id: 'table', name: _k('そのほかの表'), url: false, accept: '.csv,.tsv,.txt,.xlsx,.xlsm', read: function (r) { return r; }, hint: _k('1 行目に質問、2 行目以降に 1 人 1 行で回答が並んだ CSV か Excel です。') }
+    { id: 'gform', name: _k('Google フォーム'), url: true, accept: '.csv,.tsv,.txt,.xlsx,.xlsm', read: function (r) { return r; }, hint: _k('フォームの「回答」→「スプレッドシートにリンク」→「ファイル」→「ダウンロード」→「カンマ区切り形式（.csv）」で作ったファイルです。') }
   ];
   var draft = { q: '', h: '' };                                                    // 書きかけの文は、画面を閉じても残す
   function src() { return SOURCES.filter(function (x) { return x.id === st.src; })[0]; }
@@ -47,7 +46,7 @@
     var d = document.getElementById('md_az'); if (!d) return; var s = src();
     function radio(v, t) { return '<label class="md-check"><input type="radio" name="md_az_mode" value="' + v + '"' + (st.mode === v ? ' checked' : '') + '> ' + t + '</label>'; }
     d.innerHTML = _t('<p>回答・調べたいこと・アプリのプログラムを 1 つのファイル（ZIP）にまとめます。AI との会話に添付すると AI があなたの問いに沿ってこのアプリのプログラムを動かします。</p>') +
-      _t('<div class="md-sec-title">1. 回答のデータ</div>') + '<div class="md-az-row"><select id="md_az_src" aria-label="' + _t('回答の種類') + '">' + SOURCES.map(function (x) { return '<option value="' + x.id + '"' + (x.id === st.src ? ' selected' : '') + '>' + esc(_t(x.name)) + '</option>'; }).join('') + '</select><button class="md-btn" data-act="aiZipData">' + _t('ファイルを選ぶ') + '</button><span>' + (st.rows ? '<b>' + esc(st.name) + '</b>' + _t('（回答 {0} 件）', st.rows.length - 1) : _t('CSV か Excel')) + '</span></div>' +
+      _t('<div class="md-sec-title">1. 回答のデータ</div>') + '<div class="md-az-row">' + (SOURCES.length > 1 ? '<select id="md_az_src" aria-label="' + _t('回答の種類') + '">' + SOURCES.map(function (x) { return '<option value="' + x.id + '"' + (x.id === st.src ? ' selected' : '') + '>' + esc(_t(x.name)) + '</option>'; }).join('') + '</select>' : '<b>' + esc(_t(s.name)) + '</b>') + '<button class="md-btn" data-act="aiZipData">' + _t('ファイルを選ぶ') + '</button><span>' + (st.rows ? '<b>' + esc(st.name) + '</b>' + _t('（回答 {0} 件）', st.rows.length - 1) : _t('CSV か Excel')) + '</span></div>' +
       (s.url ? '<div class="md-az-row"><input type="text" id="md_az_url" placeholder="' + _t('または Google スプレッドシートの URL') + '" aria-label="' + _t('または Google スプレッドシートの URL') + '" value="' + esc(st.url) + '"><button class="md-btn" data-act="aiZipUrl"' + (st.loading ? ' disabled' : '') + '>' + (st.loading ? _t('読み込んでいます') : _t('URL から読み込む')) + '</button></div>' : '') +
       '<p class="md-hint">' + esc(_t(s.hint)) + (s.url ? _t('URL を使うときは共有を「リンクを知っている全員（閲覧者）」にします。') : '') + '</p>' + (st.err1 ? '<p class="md-az-warn" role="alert">' + esc(st.err1) + '</p>' : '') +
       (st.pii.length ? _t('<p class="md-az-warn">個人が分かる情報かもしれない列があります。☑ の列は空欄にして入れます。</p>') + st.pii.map(function (p, i) { return '<label class="md-check"><input type="checkbox" data-az="' + i + '"' + (p.off ? '' : ' checked') + '> ' + esc(p.h.slice(0, 60)) + '</label>'; }).join('') : '') +
@@ -90,7 +89,7 @@
       var me = st; if (!me.url.trim()) { me.err1 = _t('URL を入れてください。'); view(); return; }
       me.err1 = ''; me.blob = null; me.loading = true; view();
       try {
-        if (!/docs\.google\.com\//i.test(me.url)) throw new Error(_t('Google スプレッドシートの URL を入れてください。ほかのサイトはファイルをダウンロードして「ファイルを選ぶ」から入れます。'));
+        if (!/docs\.google\.com\//i.test(me.url)) throw new Error(_t('Google スプレッドシートの URL を入れてください。'));
         var u8 = await A.fetchSheet(me.url); if (st === me) take(u8, _t('Google スプレッドシートの回答') + '.csv');
       } catch (e) { if (st === me) lose(e); }
       me.loading = false; if (st === me) view();
