@@ -34,6 +34,8 @@
       if (path === 'fig.fsAll') { val = clamp(val, 6, 60); target.fsTick = val; target.fsAxis = val; target.fsLegend = val; target.fsLabel = Math.max(6, val - 1); }
       else { var k0 = path === 'fig.kind' && Chart.model(resOf(tab)); if (k0) A.figKindChanged(target, Chart.kindOf(k0, target), val); target[k] = val; }
       if (path === 'tab.name') tab.nameAuto = false;
+      if (path === 'fig.orient') target.orientSet = true;
+      if (/^fig\.fs/.test(path)) target.fsSet = true;                                  // 向きや文字の大きさを自分で決めたら、自動で変えない
       // 「割合」「人数」のボタンを押したら、値のラベルもそれに合わせる（ラベルを「割合だけ」「人数だけ」に固定していると、円グラフでは見た目が変わらないため）
       if (path === 'fig.value' && (target.labelWhat === 'pct' || target.labelWhat === 'n')) target.labelWhat = 'value';
       if (sc === 'fig' && (k === 'w' || k === 'h')) target.fit = false;                // 大きさを自分で決めたら、自動で広げない
@@ -438,6 +440,28 @@
       var x = A.v(S.ui.selVar), p = String(arg).split(':'), i = +p[0], j = i + (+p[1]); if (!x || j < 0 || j >= x.cats.length) return;
       reorderVar(x, function () { var c = x.cats.splice(i, 1)[0]; x.cats.splice(j, 0, c); });
     },
+    // 図と表を、いまの初期設定（標準の配色・自動の調整・三線の表）にそろえる。図の種類・軸の範囲・題・並べ替えは変えない
+    figAuto: function () {
+      var KEEP = ['kind', 'value', 'min', 'max', 'step', 'vTitle', 'cTitle', 'xMin', 'xMax', 'xStep', 'legNames', 'ord', 'heads', 'heatBy', 'labelWhat', 'labels', 'showN', 'sig', 'topWords', 'headInit', 'legTitle', 'legTitleInit'], n = 0;
+      A.commit(function () { S.P.tabs.forEach(function (t) {
+        t.figs = t.figs.map(function (f) { var o = Chart.defaults(); KEEP.forEach(function (k) { if (f[k] !== undefined) o[k] = f[k]; }); o.orient = f.orient; n++; return o; });
+        t.tstyle = Object.assign(A.tableDefaults(), { tw: t.tstyle.tw, rowH: t.tstyle.rowH });
+      }); S.P.figDefault = null; S.P.tstyleDefault = null; });
+      A.toast(_t('図 {0} 個とすべての表を自動で整えました。「元に戻す」で前の見た目に戻せます。', n));
+    },
+    goScale: function (arg) { S.ui.selVar = +arg; S.ui.rtab = 'data'; S.ui.pane = true; S.ui.view = 'data'; S.ui.dataView = 'vars'; A.render(); },
+    scaleRead: function () {
+      var x = A.v(S.ui.selVar), ta = document.getElementById('scale_src'), t = ta ? ta.value : ''; if (!x || !t.trim()) { A.toast(_t('フォームの質問文や説明を貼り付けてください。'), true); return; }
+      var F = A.readForm(t), one = F[x.col] || A.readScale(t, A.scaleNums(x)); if (one) F[x.col] = one;
+      var ks = Object.keys(F); if (!ks.length) { A.toast(_t('数字の意味を読み取れませんでした。「1：全くしない」のように数字と言葉が並んだ部分を貼り付けるか、下の欄に直接書いてください。'), true); return; }
+      A.commit(function () { ks.forEach(function (c) { A.setScale(A.v(+c), F[c]); }); }, { quiet: true }); A.syncResults(); A.scheduleAll(); A.render();
+      A.toast(_t('{0} 列の数字の意味を読み取りました。', ks.length));
+    },
+    scaleSame: function () {
+      var x = A.v(S.ui.selVar); if (!x || !x.scale) return; var mx = Math.max.apply(null, Object.keys(x.scale).map(Number)), mn = Math.min.apply(null, Object.keys(x.scale).map(Number));
+      var to = S.P.vars.filter(function (y) { return y !== x && !y.scale && A.isScale(y) && A.scaleNums(y).every(function (n) { return n >= mn && n <= mx; }); }); if (!to.length) { A.toast(_t('同じ数字で答える列はほかにありません。')); return; }
+      A.commit(function () { to.forEach(function (y) { A.setScale(y, A.clone(x.scale)); }); }, { quiet: true }); A.syncResults(); A.scheduleAll(); A.render(); A.toast(_t('{0} 列に同じ意味を入れました。', to.length));
+    },
     varOrder: function (arg) {
       var x = A.v(S.ui.selVar); if (!x) return;
       reorderVar(x, function () {
@@ -486,7 +510,7 @@
         A.render('chrome');
       });
     },
-    figDefault: function () { var f = A.curFig(), o = {}; FIG_STYLE_KEYS.concat(['w', 'h', 'orient']).forEach(function (k) { o[k] = f[k]; }); A.commit(function () { S.P.figDefault = A.clone(o); }); A.toast(_t('これから作る図にこの書式を使います。')); },
+    figDefault: function () { var f = A.curFig(), o = {}; FIG_STYLE_KEYS.concat(['w', 'h', 'orient', 'auto', 'fsSet', 'orientSet']).forEach(function (k) { if (f[k] !== undefined) o[k] = f[k]; }); A.commit(function () { S.P.figDefault = A.clone(o); }); A.toast(_t('これから作る図にこの書式を使います。')); },
     figApplyAll: function () { var f = A.curFig(), o = {}, n = 0; FIG_STYLE_KEYS.forEach(function (k) { o[k] = f[k]; }); A.commit(function () { S.P.tabs.forEach(function (t) { t.figs.forEach(function (g) { Object.assign(g, A.clone(o)); n++; }); }); S.P.figDefault = Object.assign(S.P.figDefault || {}, A.clone(o)); }); A.toast(_t('すべての図の書式をそろえました（{0} 個）。', n)); },
     figReset: function () { var tab = A.curTab(), k = Math.min(S.ui.selFig, tab.figs.length - 1), kind = tab.figs[k].kind; A.commit(function () { tab.figs[k] = A.newFig(); tab.figs[k].kind = kind; if (tab.type === 'timeline' && !(S.P.figDefault && S.P.figDefault.value)) tab.figs[k].value = 'count'; }); },
     addFig: function () { var tab = A.curTab(); if (tab) addFig(tab); },
@@ -966,6 +990,10 @@
     }
     if (el.dataset.rowmark) { var rp = el.dataset.rowmark.split(':'); setRowMark(+rp[0], rp[1], el.checked); return; }
     if (el.dataset.rownote) { var rn = +el.dataset.rownote, tv = el.value; A.commit(function () { var m = A.rowMarks(); if (m[rn]) m[rn].note = tv; }, { quiet: true }); return; }
+    if (el.dataset.scalew !== undefined) {
+      var xw = A.v(S.ui.selVar); if (!xw) return; var mw = Object.assign({}, xw.scale || {}), tw = el.value.trim(); if (tw) mw[el.dataset.scalew] = tw; else delete mw[el.dataset.scalew];
+      A.commit(function () { A.setScale(xw, mw); }, { quiet: true }); A.syncResults(); A.scheduleAll(); A.render(); return;
+    }
     if (el.dataset.varscore || el.dataset.varpt !== undefined) {
       var xs = A.v(S.ui.selVar); if (!xs) return;
       if (el.dataset.varscore) {
@@ -1607,7 +1635,7 @@
     var tab = A.curTab(), fig = tab && tab.figs && tab.figs.length ? A.curFig() : null, set = A.clone(S.P.settings);
     delete set.autoSave;
     var fd = null;
-    if (fig) { fd = {}; FIG_STYLE_KEYS.concat(['w', 'h', 'orient']).forEach(function (k) { if (fig[k] !== undefined) fd[k] = A.clone(fig[k]); }); delete fd.colors; delete fd.colorMode; }
+    if (fig) { fd = {}; FIG_STYLE_KEYS.concat(['w', 'h', 'orient', 'auto', 'fsSet', 'orientSet']).forEach(function (k) { if (fig[k] !== undefined) fd[k] = A.clone(fig[k]); }); delete fd.colors; delete fd.colorMode; }
     else if (S.P.figDefault) fd = A.clone(S.P.figDefault);
     var td = tab ? A.clone(tab.tstyle) : S.P.tstyleDefault ? A.clone(S.P.tstyleDefault) : null;
     if (td) delete td.heat;

@@ -3,7 +3,7 @@
 アンケート（Google フォームの回答 CSV など）の集計・検定・図表・報告書の作成を行う Web アプリです。計算はブラウザの中で動く R（webR）が行い、データは端末の外に送りません。
 
 - アプリ：https://okuyama23.github.io/crosstab-studio/
-- ライセンス：MIT（`LICENSE`）。同梱の webR（GPL-3.0）、pdf-lib・fontkit・HarfBuzz（MIT）、字体（SIL OFL 1.1）は、それぞれのライセンスに従います。
+- ライセンス：MIT（`LICENSE`）。同梱の webR（GPL-3.0）、pdf-lib・fontkit・HarfBuzz（MIT）、字体（SIL OFL 1.1）、BudouX の日本語モデル（Apache-2.0、`js/phrase.js`）は、それぞれのライセンスに従います。
 - 引用：`CITATION.cff` を参照してください（GitHub の「Cite this repository」からも書式を得られます）。
 - 使い方：アプリの「ホーム」→「使い方」（F1）に、すべての操作の説明があります。
 - AI で解析を自動化する：アプリの「ホーム」→「AI 用ファイル」（https://okuyama23.github.io/crosstab-studio/#ai ）で、回答と調べたいこと（問いと仮説）を入れた ZIP を作り、AI に渡します。`agent/README.md` が AI 向けの手順書です。AI はプロジェクト（.prj）、報告書（PDF・Word）、判断メモを作ります（Node.js だけで動き、ブラウザは要りません）。AI に渡した回答は、その AI のサービスに送られます。

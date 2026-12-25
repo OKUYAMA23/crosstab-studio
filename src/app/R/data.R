@@ -219,6 +219,27 @@ freq_order <- function(x) {
   order(-key)
 }
 
+# 程度・頻度の語で始まる選択肢を強い順に並べる。すべての選択肢の強さが読み取れて重ならず、同じ言葉について尋ねているときだけ使う
+degree_order <- function(z) {
+  if (length(z) < 3) return(NULL)
+  neg <- grepl("(ない|ません|なかった|ぬ)$", z)
+  lv <- list("^(とても|非常に|必ず|いつも|常に|大変|すごく|かなり|十分に?)" = 1, "^(よく|だいたい|大体|たいてい|ほぼ|おおむね)" = 2, "^(やや|少し|すこし|まあまあ|まあ|ある程度|多少|ときどき|時々|どちらかといえば|どちらかというと)" = 4, "^たまに" = 4.5)
+  ln <- list("^(あまり|どちらかといえば|どちらかというと|それほど)" = 6, "^ほとんど" = 7, "^(まったく|全く|全然|決して|一度も|少しも)" = 9)
+  mid <- grepl("^(どちらとも|どちらでも|ふつう$|普通$)", z)
+  key <- rep(NA_real_, length(z)); adv <- rep(FALSE, length(z)); stem <- z
+  for (i in seq_along(z)) {
+    if (mid[i]) { key[i] <- 5; stem[i] <- NA; next }
+    L <- if (neg[i]) ln else lv
+    for (k in names(L)) if (grepl(k, z[i])) { key[i] <- L[[k]]; adv[i] <- TRUE; stem[i] <- sub(k, "", z[i]); break }
+    if (is.na(key[i])) key[i] <- if (neg[i]) 8 else 3
+  }
+  if (anyDuplicated(key) || sum(adv) < 2) return(NULL)
+  st <- stem[!is.na(stem)]                                                     # 語の頭の 1 文字がそろっているか（守る・守らない、ある・ない）
+  h <- substr(st, 1, 1); h[h %in% c("あ", "な")] <- "あ"
+  if (length(unique(h)) != 1) return(NULL)
+  order(key)
+}
+
 # 選択肢の並びを決める。戻り値：list(order = 並べた選択肢, ordinal = 順序があるか)
 order_categories <- function(vals, counts) {
   nv <- norm_label(vals)
@@ -247,6 +268,9 @@ order_categories <- function(vals, counts) {
   # 頻度の選択肢（ほぼ毎日・週に2～3回程度・週に1回以下・まったく使用しない など）：多い順
   fk <- freq_order(nv[core])
   if (!is.null(fk)) return(list(order = put(core[fk]), ordinal = TRUE))
+  # 程度・頻度の語で始まる選択肢（必ず守る・だいたい守る・あまり守らない・まったく守らない など、辞書にない言い方）：強い順
+  dk <- degree_order(nv[core])
+  if (!is.null(dk)) return(list(order = put(core[dk]), ordinal = TRUE))
   # 数字の選択肢が大半（3 個以上かつ 2/3 以上）で、「特に決まってない」「わからない」などが混ざるとき：
   #   数字の選択肢を値の大きい順に並べ（数字だけのときと同じ向き）、数字でない選択肢は最後に置いて、得点を付けない選択肢（special）にする
   #   「5000円」「５０００」「3,000円」のような書き方も、数字として読める選択肢に数える（範囲の選択肢は数えない）
@@ -259,7 +283,8 @@ order_categories <- function(vals, counts) {
     pos <- match(nv[core], norm_label(sc))
     if (!anyNA(pos)) return(list(order = put(core[order(pos)]), ordinal = FALSE))
   }
-  list(order = put(core[order(-counts[core])]), ordinal = FALSE)
+  etc <- grepl("^その他", nv[core]) | nv[core] == "other"                      # 「その他」は人数にかかわらず最後に置く
+  list(order = put(core[order(etc, -counts[core])]), ordinal = FALSE)
 }
 
 category_info <- function(x, type, delim) {

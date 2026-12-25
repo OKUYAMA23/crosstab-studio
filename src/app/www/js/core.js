@@ -8,7 +8,7 @@
     ui: { rtab: 'home', view: 'analysis', sel: null, selFig: 0, pane: true, selVar: null, dataView: 'vars', paneScroll: {}, rawRows: 200 }
   };
   function tableDefaults() {
-    return { design: 'grid', fontJa: 'Yu Gothic', fontEn: 'Arial', fs: 13, lw: 1, ls: 'solid', lc: '#7F7F7F', headFill: '#F2F2F2', headInk: '#000000', ink: '#000000',
+    return { design: 'three', fontJa: 'Yu Gothic', fontEn: 'Arial', fs: 13, lw: 1, ls: 'solid', lc: '#000000', headFill: null, headInk: '#000000', ink: '#000000',
       stripe: '#F5F5F5', heat: 'none', heatPal: 'green', bar: 'right', barShape: 'smooth' };
   }
   function baseProject() {
@@ -209,10 +209,59 @@
   function curTab() { return tabById(S.ui.sel); }
   function curFig() { var t = curTab(); return t && t.figs.length ? t.figs[Math.min(S.ui.selFig, t.figs.length - 1)] : null; }
   function isCat(vr) { return vr && (vr.type === 'nominal' || vr.type === 'ordinal' || vr.type === 'multi'); }
+  // 「5」「4」のような数字だけの回答の意味（x.scale = { "5": "必ずする", … }）。図・表・文では意味の言葉を使い、意味が分かっていない段階は数字のまま出す
+  function digit(s) { return String(s).trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); }
+  function isScale(x) { var c = x && !x.comp && x.type === 'ordinal' ? (x.cats || []).filter(function (k) { return !k.special; }) : []; return c.length >= 2 && c.length <= 11 && c.every(function (k) { return /^\d{1,2}$/.test(digit(k.v)); }); }
+  function catName(x, val) {
+    var m = x && x.scale, w = m && m[digit(val)]; if (!w) return val;
+    var full = (x.cats || []).filter(function (k) { return !k.special; }).every(function (k) { return m[digit(k.v)]; }); return full ? w : digit(val) + _t('（{0}）', w);
+  }
+  function cleanWord(s) { return String(s || '').replace(/^[\s「『"'“：:＝=.．、,…\-]+|[\s」』"'”、,。；;]+$/g, '').trim(); }
+  function scaleOk(m) { var k = Object.keys(m), w = {}; k.forEach(function (q) { w[m[q]] = 1; }); return k.length >= 2 && Object.keys(w).length === k.length; }
+  // 質問文や説明文から、数字の意味を読み取る。nums：回答に出てくる数字。読み取れないときは null
+  function readScale(text, nums) {
+    var t = digit(String(text || '')).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }), lo = Math.min.apply(null, nums), hi = Math.max.apply(null, nums), top = Math.max(hi, 2), m = {}, r, re;
+    function put(n, w) { w = cleanWord(w); if (!w || w.length > 30 || /^\d/.test(w) || /^[〜~～]/.test(w) || +n > Math.max(top, 11) || m[+n]) return; m[+n] = w; }
+    function good() { return scaleOk(m) && nums.some(function (n) { return m[n]; }); }
+    function scan(re) { while ((r = re.exec(t))) { if (r.index && /[\d.]/.test(t[r.index - 1])) continue; put(r[1], r[2].replace(/(低|高|弱|強|悪|良|多|少な)く\s*$/, '$1い')); } return good(); }
+    if (scan(/(\d{1,2})\s*(?:点)?\s*(?:[：:＝=．]|\.(?!\d)|…+|→|が|は)\s*「?([^\n\d、,，／\/；;）)」]+)/g)) return m;                                             // 5：必ずする　4：だいたいする
+    m = {}; if (scan(/(\d{1,2})\s*[（(「]([^（）()「」\d]+)[）)」]/g)) return m;                                                                                        // 1（全くしない）〜5（必ずする）
+    m = {}; re = /([^\s、。,，・／\/（(「」）)\d〜~～]+)\s*[（(]\s*(\d{1,2})\s*[）)]/g; while ((r = re.exec(t))) put(r[2], r[1]); if (good()) return m;      // 必ずする（5）
+    m = {}; r = /([^\s、。（(：:\d]+)\s*(?:[←<：:]\s*)?(\d)\s*(?:[〜←→~～\-ー−…・,、 　]|\d)*\s*(\d{1,2})\s*(?:[→>：:]\s*)?([^\s、。）)：:\d〜~～]+)/.exec(t.replace(/(\d)([^\s\d〜~～←→]+)[\s]*←/, '$2 $1 ←').replace(/←\s*→/, '〜'));                    // 全くしない 1 2 3 4 5 必ずする
+    if (r && +r[2] < +r[3] && +r[2] <= lo && +r[3] >= hi && +r[3] <= 11 && !/^(段階|点|つ|回|日|人|個|年|月|時|分|の|まで|以|か)/.test(r[4])) { put(r[2], r[1]); put(r[3], r[4]); if (good()) return m; }
+    m = {}; re = /(^|\s)(\d{1,2})[ 　]+([^\s\d][^\s]*)/g; var c = 0; while ((r = re.exec(t))) { put(r[2], r[3]); c++; } if (c >= 3 && good()) return m;                       // 1 全くしない 2 あまりしない …
+    return null;
+  }
+  function scaleNums(x) { return x.cats.filter(function (k) { return !k.special; }).map(function (k) { return +digit(k.v); }); }
+  // フォームの画面からコピーした文から、数字で答える列ごとに意味を読み取る。{ 列: 意味 }
+  function readForm(text) {
+    var norm = function (s) { return digit(s).replace(/[\s　*＊]+/g, ''); }, L = String(text).split(/\r?\n/), N = L.map(norm), out = {};
+    var keys = S.P.vars.filter(function (x) { return !x.comp; }).map(function (x) { return { x: x, k: norm(x.stem || x.header) }; }).filter(function (o) { return o.k.length >= 2; });
+    function at(k) { for (var i = 0; i < N.length; i++) if (N[i] && (N[i] === k || (k.length >= 6 && N[i].replace(/^(Q|問)?\d+[.．、:：]?/i, '') === k) || (k.length >= 10 && N[i].length >= 10 && (N[i].indexOf(k) >= 0 || k.indexOf(N[i]) === 0)))) return i; return -1; }
+    var pos = keys.map(function (o) { return at(o.k); });
+    keys.forEach(function (o, i) {
+      if (!isScale(o.x) || pos[i] < 0) return;
+      var end = L.length; pos.forEach(function (p) { if (p > pos[i] && p < end) end = p; });
+      var B = L.slice(pos[i], end), m = readScale(B.join('\n'), scaleNums(o.x));
+      if (!m) {                                                               // 均等目盛：両端の言葉が 1 行ずつ出てくる
+        var w = B.slice(1).map(cleanWord).filter(function (z) { return z && !/^[\d\s]+$/.test(digit(z)) && !/^(\*|必須|必須の質問|選択を解除|回答を入力|Required question|Clear selection)$/i.test(z); }), ns = B.slice(1).map(function (z) { return digit(z).match(/\d+/g) || []; }).reduce(function (a, b) { return a.concat(b); }, []).map(Number).filter(function (n) { return n <= 10; });
+        if (w.length === 2 && w[0] !== w[1] && w[0].length <= 30 && w[1].length <= 30 && ns.length >= 2) { m = {}; m[Math.min.apply(null, ns)] = w[0]; m[Math.max.apply(null, ns)] = w[1]; }
+      }
+      if (m) out[o.x.col] = m;
+    });
+    return out;
+  }
+  // 意味を入れる。その列を使っている解析の選択肢の名前も、自分で書き換えたものを除いてそろえる
+  function setScale(x, m) {
+    var old = {}; x.cats.forEach(function (k) { old[k.v] = catName(x, k.v); });
+    if (m && Object.keys(m).length) x.scale = m; else delete x.scale;
+    S.P.tabs.forEach(function (t) { Object.keys(t.slots).forEach(function (sid) { var sl = t.slots[sid]; if (slotCols(sl)[0] === undefined || slotCols(sl).indexOf(x.col) < 0) return; (sl.cats || []).forEach(function (c) { if (c.label === c.v || c.label === old[c.v]) c.label = catName(x, c.v); }); }); });
+  }
+  function autoScale(vars) { vars.forEach(function (x) { if (!x.scale && isScale(x)) { var m = readScale(x.header, scaleNums(x)); if (m) x.scale = m; } }); return vars; }
   function defaultCats(vr, sd) {
     // 「わからない」「特に決まってない」など得点を付けない選択肢（special）は、除く指定のある欄と、得点で計算する欄（数値も入る欄に順序のある列を入れたとき）では最初から外す
     var scoreSlot = sd && sd.types.indexOf('numeric') >= 0 && vr.type === 'ordinal';
-    var cats = (vr.cats || []).map(function (c) { var o = { v: c.v, label: c.v, on: !(sd && (sd.excludeSpecial || scoreSlot) && c.special) }; if (c.num !== undefined) o.num = c.num; return o; });
+    var cats = (vr.cats || []).map(function (c) { var o = { v: c.v, label: catName(vr, c.v), on: !(sd && (sd.excludeSpecial || scoreSlot) && c.special) }; if (c.num !== undefined) o.num = c.num; return o; });
     if (vr.type === 'multi') {
       // 複数回答で 1% 未満しか選ばれていない回答は、「その他」に書かれた自由記述とみなして 1 つにまとめておく
       var lim = Math.max(1, Math.floor(vr.n * 0.01)), rare = cats.filter(function (c, i) { return vr.cats[i].n <= lim; });
@@ -235,8 +284,8 @@
   }
   // 複数の設問の選択肢：最初の設問の並びを基に、ほかの設問にしかない選択肢を後ろに足す
   function defaultCatsMany(cols, sd) {
-    var out = [];
-    cols.map(v).filter(Boolean).sort(function (a, b) { return (b.cats || []).length - (a.cats || []).length; }).forEach(function (x) { (x.cats || []).forEach(function (c) { if (!out.some(function (k) { return k.v === c.v; })) out.push({ v: c.v, label: c.v, on: !(sd && sd.excludeSpecial && c.special) }); }); });
+    var out = [], sc = cols.map(v).filter(function (x) { return x && x.scale; }), nm = function (x, val) { var w = sc.map(function (y) { return catName(y, val); }); return w.length && w.every(function (q) { return q === w[0]; }) ? w[0] : val; };   // 数字の意味は、設問どうしで食い違わないときだけ使う
+    cols.map(v).filter(Boolean).sort(function (a, b) { return (b.cats || []).length - (a.cats || []).length; }).forEach(function (x) { (x.cats || []).forEach(function (c) { if (!out.some(function (k) { return k.v === c.v; })) out.push({ v: c.v, label: nm(x, c.v), on: !(sd && sd.excludeSpecial && c.special) }); }); });
     return out;
   }
   // 2 つの設問が「同じ選択肢」か：選ばれなかった選択肢は CSV に現れないので、一方の選択肢がもう一方に含まれていれば同じとみなす
@@ -312,8 +361,8 @@
       table: { pct: 'row', expected: false, resid: false, marks: true }, tstyle: Object.assign(tableDefaults(), clone(S.P.tstyleDefault || {})), reportText: null, collapsed: false, checked: true };
     d.slots.forEach(function (s) { tab.slots[s.id] = s.many ? { cols: [], cats: [] } : { col: null, cats: [] }; });
     (d.opts || []).forEach(function (o) { tab.opts[o.id] = o.default; });
-    // 設問ごとに色を変える図なので、既定の色を多色にする（これからの図の既定で色を決めているときは、それに従う）
-    if (d.slots.some(function (s) { return s.many; })) { if (!(S.P.figDefault && S.P.figDefault.palette)) tab.figs[0].palette = 'cud'; if (!(S.P.figDefault && S.P.figDefault.orient)) tab.figs[0].orient = 'v'; }
+    // 設問を並べる図は縦の棒を初めの形にする（名前が入らないときは図の側で横向きに変える）
+    if (d.slots.some(function (s) { return s.many; })) { if (!(S.P.figDefault && S.P.figDefault.orient)) tab.figs[0].orient = 'v'; }
     // 回答日時の推移は、日ごとの回答数で見るのが自然なので、縦軸を人数にする
     if (type === 'timeline' && !(S.P.figDefault && S.P.figDefault.value)) tab.figs[0].value = 'count';
     S.P.tabs.push(tab);
@@ -453,7 +502,7 @@
       var nv = clone(d.vars), map = {};
       nv.forEach(function (x) {
         var o = oldVars.find(function (y) { return y.header === x.header; });
-        if (o) { map[o.col] = x.col; if (!/…$/.test(o.label)) x.label = o.label; if (o.type !== x.type && ['nominal', 'ordinal'].indexOf(o.type) >= 0 && ['nominal', 'ordinal'].indexOf(x.type) >= 0) x.type = o.type; if (o.score) x.score = clone(o.score); }
+        if (o) { map[o.col] = x.col; if (!/…$/.test(o.label)) x.label = o.label; if (o.type !== x.type && ['nominal', 'ordinal'].indexOf(o.type) >= 0 && ['nominal', 'ordinal'].indexOf(x.type) >= 0) x.type = o.type; if (o.score) x.score = clone(o.score); if (o.scale) x.scale = clone(o.scale); }
       });
       // 尺度得点の列は、元の列の番号を付け直して右に足し直す
       oldVars.filter(function (o) { return o.comp; }).sort(function (a, b) { return a.col - b.col; }).forEach(function (o) {
@@ -462,7 +511,7 @@
         var nc = nv.length + 1, cv = clone(o); cv.col = nc; cv.comp.items = items; cv.comp.reverse = (o.comp.reverse || []).map(function (c) { return map[c]; }).filter(Boolean);
         map[o.col] = nc; nv.push(cv);
       });
-      S.P.vars = nv;
+      S.P.vars = autoScale(nv);
       S.P.tabs.forEach(function (t) {
         Object.keys(t.slots).forEach(function (sid) {
           var sl = t.slots[sid];
@@ -470,7 +519,7 @@
           if (sl.col === null) return;
           var nc = map[sl.col], vr = nc ? nv.find(function (x) { return x.col === nc; }) : null;
           if (!vr) { t.slots[sid] = { col: null, cats: [] }; return; }
-          sl.col = nc; (vr.cats || []).forEach(function (c) { if (!sl.cats.some(function (k) { return k.v === c.v; })) sl.cats.push({ v: c.v, label: c.v, on: true }); });
+          sl.col = nc; (vr.cats || []).forEach(function (c) { if (!sl.cats.some(function (k) { return k.v === c.v; })) sl.cats.push({ v: c.v, label: catName(vr, c.v), on: true }); });
         });
         if (t.filter && t.filter.col !== null) { if (map[t.filter.col]) t.filter.col = map[t.filter.col]; else t.filter = null; }
       });
@@ -478,7 +527,7 @@
       S.undo = []; S.redo = []; markDirty(); S.results = {}; scheduleAll();
       toast(_t('データを差し替えました（回答 {0} 件）。すべての解析を計算し直しました。', d.nrow) + (hadMarks ? _t('無効回答とフラッグの印は外しました。') : ''));
     } else {
-      S.P = newProject(); S.P.vars = clone(d.vars); S.results = {}; S.undo = []; S.redo = []; S.projName = ''; S.dirty = false;
+      S.P = newProject(); S.P.vars = autoScale(clone(d.vars)); S.results = {}; S.undo = []; S.redo = []; S.projName = ''; S.dirty = false;
       S.ui.view = 'analysis'; S.ui.rtab = 'home'; S.ui.selVar = null; S.ui.sel = null;
       toast(_t('読み込みました（回答 {0} 件、{1} 列）。', d.nrow, d.ncol));
     }
@@ -489,9 +538,9 @@
   function normalizeTab(t) {
     if (!t.figv && (t.type === 'alpha' || t.type === 'factor')) t.figs = [];         // 0.17 までの版では図のなかった解析。前に作ったプロジェクトの見た目を変えない
     t.figv = 18;
-    t.figs = (t.figs || (t.fig ? [t.fig] : [{}])).map(function (f) { var o = Object.assign(Chart.defaults(), f); delete o.title; delete o.fsTitle; if (o.grid === true) o.grid = 'solid'; if (o.grid === false) o.grid = 'none'; return o; });
+    t.figs = (t.figs || (t.fig ? [t.fig] : [{}])).map(function (f) { var o = Object.assign(Chart.defaults(), f.auto === undefined ? { auto: false, palette: 'gray' } : {}, f); delete o.title; delete o.fsTitle; if (o.grid === true) o.grid = 'solid'; if (o.grid === false) o.grid = 'none'; return o; });
     delete t.fig;
-    t.table = Object.assign({ pct: 'row', expected: false, resid: false, marks: true }, t.table || {}); t.tstyle = Object.assign(tableDefaults(), t.tstyle || {});
+    t.table = Object.assign({ pct: 'row', expected: false, resid: false, marks: true }, t.table || {}); t.tstyle = Object.assign(tableDefaults(), t.tstyle || { design: 'grid', lc: '#7F7F7F', headFill: '#F2F2F2' });
     if (t.collapsed === undefined) t.collapsed = false; if (t.checked === undefined) t.checked = true;
     return t;
   }
@@ -596,7 +645,7 @@
 
   window.App = window.App || {};
   Object.assign(window.App, { theme: theme, setTheme: setTheme, baseProject: baseProject, customGet: customGet, customSet: customSet, defMode: defMode, setDefMode: setDefMode, applyDefaults: applyDefaults, loadUrl: loadUrl, fetchSheet: fetchSheet, sheetCsvUrl: sheetCsvUrl, xlsxIn: xlsxIn, compVars: compVars, compDefs: compDefs, errLog: errLog, clearErrLog: clearErrLog, logErr: logErr, S: S, MAX_TABS: MAX_TABS, TYPE_NAMES: TYPE_NAMES, $: $, esc: esc, clone: clone, toast: toast, busy: busy, api: api, apiData: apiData, zip: zip, safeName: safeName,
-    v: v, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, itemSlot: itemSlot, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, numOpts: numOpts, autoNumeric: autoNumeric, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
+    v: v, isScale: isScale, catName: catName, readScale: readScale, readForm: readForm, setScale: setScale, scaleNums: scaleNums, digit: digit, def: def, tabById: tabById, slotCols: slotCols, sameChoices: sameChoices, itemSlot: itemSlot, setItems: setItems, defaultCatsMany: defaultCatsMany, curTab: curTab, curFig: curFig, isCat: isCat, rowMarks: rowMarks, markedRows: markedRows, invalidRows: invalidRows, refreshCounts: refreshCounts, catPoints: catPoints, scoreMode: scoreMode, figOrderLabels: figOrderLabels, catBlocks: catBlocks, convsFor: convsFor, slotVar: slotVar, setSlotAs: setSlotAs, altCatsFor: altCatsFor, applyAs: applyAs, numOpts: numOpts, autoNumeric: autoNumeric, defaultCats: defaultCats, setSlot: setSlot, autoName: autoName, newTab: newTab, newFig: newFig, tabReady: tabReady,
     buildReq: buildReq, markDirty: markDirty, schedule: schedule, scheduleAll: scheduleAll, syncResults: syncResults, commit: commit, undo: undo, redo: redo, fixSel: fixSel, tableDefaults: tableDefaults,
     pickFile: pickFile, saveBlob: saveBlob, baseName: baseName, loadCsv: loadCsv, handleFile: handleFile, newProject: newProject,
     saveProjectAs: saveProjectAs, listProjects: listProjects, openProjectByName: openProjectByName, exportProjectFile: exportProjectFile, projectJson: projectJson });

@@ -104,7 +104,7 @@ open("figure1.png", "wb").write(base64.b64decode(fig["base64"]))
 | `csv` | The response file: CSV text, a `Uint8Array`/`ArrayBuffer`, or a `Blob`/`File`. An Excel file (`.xlsx`) also works (first sheet). Omit it to keep the data already loaded. |
 | `name` | File name used in the report (e.g., `"responses.csv"`). |
 | `title` | Report title. |
-| `columns` | Column settings applied before the analyses: `[{{ column, type, delim, label, order, scoring }}]` (see `CTS.setColumn`). |
+| `columns` | Column settings applied before the analyses: `[{{ column, type, delim, label, order, scoring, scale }}]` (see `CTS.setColumn`). |
 | `invalidRows` | Rows to exclude from every analysis, the report, the Excel workbook and the R code. Row numbers start at 1 (the first response). Items are numbers or `{{ row, note }}`. |
 | `flagRows` | Rows to flag (a marker only; they stay in the analyses). |
 | `newColumns` | Columns to make before the analyses (see `CTS.addColumn`). |
@@ -122,7 +122,7 @@ It returns `{{ ok, version, api, rows, invalid, analyses, results, prj, pdf, doc
 | `CTS.analyses()` | The analysis types with their slots and options (the catalogue below, in the screen language). |
 | `await CTS.load(csv, name)` | Loads the responses as a new project (any open project is replaced). Returns `{{ rows, columns }}`. |
 | `CTS.columns()` | The columns: `col` (number), `header` (question text), `label`, `type`, `n`, `options` (`value`, `n`) and, for numbers, `summary`. |
-| `await CTS.setColumn(column, {{ type, delim, label, order, scoring }})` | Changes a column. `type` is one of the types below; `order` lists option values from top to bottom; `scoring` is `"desc"` (default: top option = highest points), `"asc"`, or `{{ mode: "custom", points: {{ value: points }} }}`. |
+| `await CTS.setColumn(column, {{ type, delim, label, order, scoring, scale }})` | `scale` gives the meaning of number-only answers, e.g. `{{ "1": "Never", "5": "Always" }}`; figures, tables and sentences then use the words (calculations do not change). Changes a column. `type` is one of the types below; `order` lists option values from top to bottom; `scoring` is `"desc"` (default: top option = highest points), `"asc"`, or `{{ mode: "custom", points: {{ value: points }} }}`. |
 | `await CTS.markInvalid(rows, note)` / `CTS.unmarkInvalid(rows)` | Excludes rows from (or returns them to) all analyses. |
 | `await CTS.markFlag(rows)` / `CTS.unmarkFlag(rows)` | Adds or removes flags. |
 | `await CTS.addColumn(spec)` | Makes a new column and returns `{{ col }}`. Scale score: `{{ kind: "score", name, items, reverse, method: "mean" \\| "sum" }}`. Split a number or score into groups: `{{ kind: "cut", name, source, by: "median" \\| "mean" \\| "points", points: [ascending], groups: [lowest first] }}` (also returns `breaks` and `counts`; a value equal to a cut point goes to the upper group). |

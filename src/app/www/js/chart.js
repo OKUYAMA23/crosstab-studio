@@ -9,6 +9,8 @@
   // 配色。ramp＝濃淡（濃い色→淡い色の段階）、div＝2 方向（低い側→中央→高い側）、cat＝多色、pat＝白黒の模様。hide＝一覧に出さない（古いプロジェクトのため残す）
   //   濃淡と 2 方向は ColorBrewer、viridis 系は matplotlib の知覚的に均等な配色、多色は論文誌でよく使われる配色（ggsci）と Paul Tol・Okabe-Ito の色覚に配慮した配色を元にした
   var PALETTES = {
+    std: { name: _k('標準'), tip: _k('はっきり見分けられる落ち着いた色。段階のある回答は青から赤へ並べ、「わからない」「該当しない」などは灰色にする'), group: _k('多色'), smart: true,
+      cat: ['#2F6AA8', '#E0873A', '#45A08F', '#C8553D', '#8172B3', '#DDB53C', '#86B8DE', '#8C6D58', '#A9B94F', '#D592B0', '#56677A', '#A3D0C2'] },
     gray: { name: _k('グレー'), group: _k('濃淡'), ramp: ['#1A1A1A', '#525252', '#969696', '#D9D9D9', '#F7F7F7'] },
     blue: { name: _k('青'), group: _k('濃淡'), ramp: ['#08306B', '#2171B5', '#6BAED6', '#C6DBEF', '#F7FBFF'] },
     green: { name: _k('緑'), group: _k('濃淡'), ramp: ['#00441B', '#238B45', '#74C476', '#C7E9C0', '#F7FCF5'] },
@@ -40,29 +42,43 @@
     set2: { name: _k('淡い色'), group: _k('多色'), cat: ['#66C2A5', '#FC8D62', '#8DA0CB', '#E78AC3', '#A6D854', '#FFD92F', '#E5C494', '#B3B3B3'] },
     mono: { name: _k('白黒の模様'), group: _k('白黒'), pat: ['solid', 'white', 'diag', 'dots', 'back', 'cross', 'horiz', 'gray'] }
   };
+  // 標準の配色で、段階のある回答に使う色（上の段階から順に。4・6 段階など真ん中のない回答では中間の色を使わない）
+  var ORD = { 1: ['#2F6AA8'], 2: ['#2F6AA8', '#D9704A'], 3: ['#2F6AA8', '#EDE3C4', '#C8553D'], 4: ['#2F6AA8', '#93BEE0', '#F3B988', '#C8553D'], 5: ['#2F6AA8', '#93BEE0', '#EDE3C4', '#F3B07A', '#C8553D'],
+    6: ['#2F6AA8', '#74A9D6', '#BBD7EC', '#F7D3AC', '#EE9C62', '#C8553D'], 7: ['#2F6AA8', '#74A9D6', '#BBD7EC', '#EDE3C4', '#F7CB9E', '#EE9C62', '#C8553D'] };
+  var OUTSIDE = /わからない|分からない|判断できない|該当しない|当てはまるものはない|回答したくない|答えたくない|回答しない|無回答|覚えていない|don't know|do not know|not sure|unsure|prefer not|rather not|no answer|not applicable|^n\/?a$/i;
+  function smartColors(p, labels, isOrd) {
+    var out = [], inn = [], sp = [];
+    labels.forEach(function (l, i) { (labels.length > 1 && OUTSIDE.test(String(l)) ? sp : inn).push(i); });
+    if (!inn.length) { inn = sp; sp = []; }
+    var k = inn.length, use = isOrd && k > 1 ? (ORD[k] || inn.map(function (_, i) { return rampAt(ORD[7], i / (k - 1)); })) : p.cat;
+    inn.forEach(function (i, j) { out[i] = use[j] || '#BBBBBB'; });
+    sp.forEach(function (i, j) { out[i] = ['#B3B3B3', '#D4D4D4', '#8C8C8C'][j % 3]; });
+    return out;
+  }
+  // 図で色を分けている名前が、段階のある回答か
+  function serIsOrd(m0, k) {
+    if (!m0) return false;
+    if (m0.type === 'xtab') return k === 'dotcmp' ? !!m0.rowOrd : !!m0.serOrd;
+    if (m0.type === 'items') return !FLIP[k] && !!m0.serOrd && m0.choices.length <= 8;   // 選択肢の違う質問を並べたときは段階として扱わない
+    return m0.type === 'freq' && !!PIEISH[k] && !!m0.rowOrd;
+  }
   function defaults() {
     return { kind: null, orient: 'h', value: 'pct', w: 560, h: 340, fit: true, fontJa: 'MS Gothic', fontEn: 'Arial',
       fsAxis: 12, fsTick: 12, fsLegend: 12, fsLabel: 11, lwAxis: 1, lwBar: 0.75, lwGrid: 0.5, labels: true, labelDec: 1, showN: true,
       legend: 'right', legFrame: false, legShape: 'square', legTitle: false, tickDir: 'out', tickLen: 4, grid: 'solid', gridColor: '#B3B3B3', frame: 'L',
-      transparent: false, palette: 'gray', colorMode: null, colors: {}, min: null, max: null, step: null, vTitle: null, cTitle: null, barW: 70,
+      transparent: false, palette: 'std', auto: true, colorMode: null, colors: {}, min: null, max: null, step: null, vTitle: null, cTitle: null, barW: 70,
       heatBy: 'row', bar: 'right', barShape: 'smooth', seed: 1, legX: null, legY: null, legBg: null, legNames: {}, labelWhat: 'value', styles: {}, cells: {}, ord: null, sig: false, heads: {}, labelOut: true, byCat: false };
   }
   function fam(st) { var a = JA_ALIAS[st.fontJa]; return "'" + st.fontEn + "', '" + st.fontJa + "'" + (a ? ", '" + a + "'" : '') + ', sans-serif'; }
   function tw(s, size, st, bold) { mctx.font = (bold ? 'bold ' : '') + size + 'px ' + fam(st).replace(/'/g, '"'); return mctx.measureText(s).width; }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function wrap(s, maxW, size, st) {
-    s = String(s); var lines = [], cur = '';
-    for (var i = 0; i < s.length; i++) {
-      var ch = s[i];
-      if (cur && /[。、，．）」』】〕〉》！？・ー：；)\]}.,!?:;]/.test(ch)) { cur += ch; continue; }   // 句読点や閉じかっこは行の頭に置かない（少しはみ出しても前の行に付ける）
-      if (cur && tw(cur + ch, size, st) > maxW) {
-        var m = /[A-Za-z0-9.%]+$/.exec(cur);                                      // 英単語の途中では切らない
-        if (m && /[A-Za-z0-9.%]/.test(ch) && m[0].length < cur.length) { lines.push(cur.slice(0, cur.length - m[0].length)); cur = m[0] + ch; }
-        else { lines.push(cur); cur = ch; }
-      } else cur += ch;
-    }
-    if (cur) lines.push(cur);
-    return lines.length ? lines : [''];
+  // 語や文節の切れ目で折り返す（phrase.js）
+  function wrap(s, maxW, size, st) { return window.Phrase.wrap(s, maxW, function (t) { return tw(t, size, st); }); }
+  function minW(s, size, st) { return window.Phrase.minWidth(s, function (t) { return tw(t, size, st); }); }
+  // 軸の題に使う質問文から、答え方の指示（複数回答可、選んでください など）と文末の「。」を除く
+  function cleanTitle(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').replace(/[（(][^（）()]*\d\s*[：:＝=][^（）()]*\d\s*[：:＝=][^（）()]*[）)]/g, '').replace(/[ 　]*[（(](複数回答可?|複数選択可?|あてはまるものすべて|当てはまるものすべて|任意|必須|単一回答)[）)]/g, '').replace(/([ぁ-んァ-ヶ一-龠、。])\s+(?=[ぁ-んァ-ヶ一-龠])/g, '$1').replace(/[。．]+\s*$/, '').trim();
+    return t || String(s || '');
   }
   // 行数を制限し、あふれた分は「…」にする（文字どうしが重ならないようにするため）
   function clampLines(lines, maxN, maxW, size, st) {
@@ -156,9 +172,10 @@
     });
   }
   function seriesBase(labels, st) {
-    var p = PALETTES[st.palette] || PALETTES.gray, n = labels.length, own = colorMode(st) === 'series' && st.colors;
+    var p = PALETTES[st.palette] || PALETTES.gray, n = labels.length, own = colorMode(st) === 'series' && st.colors, sm = p.smart ? smartColors(p, labels, st.serIsOrd) : null;
     return labels.map(function (lab, i) {
       if (own && own[lab]) return own[lab];
+      if (sm) return sm[i];
       if (p.cat) return i < p.cat.length ? p.cat[i] : '#BBBBBB';
       if (p.pat) return 'pat:' + p.pat[i % p.pat.length];
       if (p.div) return n === 1 ? p.div[0] : divSeries(p, i / (n - 1));
@@ -172,6 +189,7 @@
     if (by === 'resid') return rampAt((p.div || PALETTES.rdbu.div), t);
     if (p.ramp) { var r = p.ramp.slice().reverse(); return p.full ? rampAt(r, t) : rampAt(r, t * 0.92); }
     if (p.div) return rampAt(p.div.slice(Math.floor(p.div.length / 2)), t);
+    if (p.smart) return lerp('#FFFFFF', p.cat[0], t * 0.92);
     return lerp('#FFFFFF', '#2B2B2B', t * 0.85);
   }
   function nice(lo, hi, n) {
@@ -205,7 +223,7 @@
     var f = res.fig || {};
     if (f.type === 'xtab' && res.xtab) return { type: 'xtab', cats: res.xtab.rows, series: res.xtab.cols, count: res.xtab.count, resid: res.xtab.resid || null, catTitle: res.xtab.rowLabel, seriesTitle: res.xtab.colLabel, prefer: f.prefer, sc: f.sc ? model({ ok: true, fig: f.sc }) : null, rowOrd: !!f.rowOrd, serOrd: !!f.serOrd, paired: !!f.paired, crit: res.xtab.crit };
     if (f.type === 'items' && res.xtab) return { type: 'items', items: res.xtab.rows, choices: res.xtab.cols, count: res.xtab.count, prefer: f.prefer, serOrd: !!f.serOrd, heads: f.heads || null, disp: f.disp || null };
-    if (f.type === 'freq') return { type: 'freq', cats: f.cats, series: f.time ? ['回答数'] : f.series, count: f.count, base: f.base, catTitle: f.catTitle, multi: !!f.multi, time: !!f.time, prefer: f.prefer };
+    if (f.type === 'freq') return { type: 'freq', cats: f.cats, series: f.time ? ['回答数'] : f.series, count: f.count, base: f.base, catTitle: f.catTitle, rowOrd: !!f.rowOrd, multi: !!f.multi, time: !!f.time, prefer: f.prefer };
     if (f.type === 'multi') return { type: 'multi', cats: f.cats, series: f.series, count: f.count, pct: f.pct, catTitle: f.catTitle, seriesTitle: f.seriesTitle, catp: f.catp || null, alpha: res.alpha };
     if (f.type === 'prof') return { type: 'prof', cats: f.cats, series: f.series, mean: f.mean, half: f.half, n: f.n, catp: f.pa || null, alpha: res.alpha, range: f.range || null, catTitle: f.catTitle, seriesTitle: f.seriesTitle, valueTitle: f.valueTitle };
     if (f.type === 'box') return { type: 'box', cats: f.cats, box: f.box, catTitle: f.catTitle, valueTitle: f.valueTitle, series: [], prefer: f.prefer, coef: f.coef || null, ref: f.ref, paired: !!f.paired, pairs: f.pairs || null, alpha: res.alpha };
@@ -252,12 +270,27 @@
     return { box: ['box'], violin: ['box'], boxpt: ['box'], mean: ['mean'], meanbar: ['mean'], coef: ['mean'], coefbar: ['mean'], scatter: ['pt'], scatband: ['pt'], bubble: ['pt'], slope: ['pt'], scree: ['pt'], diffhist: ['diff'], wbar: ['回答数'] }[k] || [];
   }
   // colorKeys の並びの色（並べ替えても、系列の色は元のまま）
-  function colorsFor(m, st) { var keys = colorKeys(m, st), o = colorKeys(m, Object.assign({}, st, { ord: null })); return seriesColors(keys, st, o); }
-  function kindOf(m, st) { var k = kinds(m); return k.indexOf(st.kind) >= 0 ? st.kind : (m.prefer && k.indexOf(m.prefer) >= 0 ? m.prefer : k[0]); }
+  function colorsFor(m, st) { var keys = colorKeys(m, st), o = colorKeys(m, Object.assign({}, st, { ord: null })); return seriesColors(keys, Object.assign({}, st, { serIsOrd: serIsOrd(m, kindOf(m, st)) }), o); }
+  function kindOf(m, st) { var k = kinds(m); return k.indexOf(st.kind) >= 0 ? st.kind : (m.prefer && k.indexOf(m.prefer) >= 0 ? m.prefer : autoKind(m, st, k)); }
+  // 種類を選んでいないとき：段階のない選択肢が 9 個以上あると帯の色を見分けられないので、選択肢を縦に並べて点で比べる図にする
+  function autoKind(m, st, k) { return st.auto && m.type === 'xtab' && !m.serOrd && m.series.length > 8 && k.indexOf('dotcmp') >= 0 ? 'dotcmp' : k[0]; }
 
+  // 自動の調整：文字の大きさは、図を同じ幅に縮めて貼ったときにそろうよう、図の幅に合わせて決める（自分で決めた図は変えない）
   function render(m, st0, lang) {
+    var a = Object.assign(defaults(), st0 || {}); if (!a.auto) return draw(m, a, lang);
+    var own = a.fsSet || a.fsTick !== 12 || a.fsAxis !== 12 || a.fsLegend !== 12 || a.fsLabel !== 11, r, k = 1, i;
+    function at(q) { return Object.assign({}, a, own ? {} : { fsTick: r5(12 * q), fsAxis: r5(12 * q), fsLegend: r5(12 * q), fsLabel: r5(11 * q) }); }
+    function r5(v) { return Math.round(v * 2) / 2; }
+    function kOf(w) { return Math.max(0.75, Math.min(1.8, w / 560)); }
+    k = own ? 1 : kOf(+a.w || 560); r = draw(m, at(k), lang);
+    for (i = 0; !own && i < 2 && kOf(r.w) > k * 1.06; i++) { k = kOf(r.w); r = draw(m, at(k), lang); }
+    return r;
+  }
+  function draw(m, st0, lang) {
     var st = Object.assign(defaults(), st0 || {}); lang = lang || 'ja';
     var W = Math.max(160, +st.w || 560), H = Math.max(120, +st.h || 340), F = fam(st), o = [], defs = [], kind = kindOf(m, st), id = 'c' + (++uid), m0 = m, kx = kind, ext = EXK(kind);
+    st.serIsOrd = serIsOrd(m0, kx);
+    if (st.auto) { m = Object.assign({}, m); ['catTitle', 'seriesTitle', 'xTitle', 'yTitle', 'valueTitle'].forEach(function (k) { if (m[k]) m[k] = cleanTitle(m[k]); }); }
     m = ordered(m, st); kind = BASE[kind] || kind;                       // kx：選んだ種類、kind：描き方。新しい種類の多くは、元の図の描き方に手を加えて描く
     if (kx === 'pareto') { st.orient = 'v'; st.value = 'pct'; } if (kx === 'strip') { st.orient = 'h'; if (H === 340) H = 170; }
     var L = lang === 'en' ? { pct: 'Percentage (%)', mpct: 'Percentage choosing each option (within each group, %)', count: 'Count', n: 'n = ', row: 'Row %', col: 'Column %', resid: 'Adjusted residual' } : { pct: '割合 (%)', mpct: '選んだ人の割合（グループごと, %）', count: '人数（人）', n: 'n = ', row: '行の割合 (%)', col: '列の割合 (%)', resid: '調整済み標準化残差' };
@@ -269,7 +302,7 @@
     // 複数の設問の単純集計：集合棒は「横軸＝回答、色＝設問」、それ以外は「行＝設問、色＝回答」にする
     if (m.type === 'items') {
       if (FLIP[kind]) m = { type: 'xtab', cats: m.choices, series: m.items, count: m.choices.map(function (_, j) { return m.items.map(function (_, i) { return m.count[i][j]; }); }), pctCol: true, catTitle: lang === 'en' ? 'Response' : '回答', seriesTitle: lang === 'en' ? 'Item' : '設問' };
-      else m = { type: 'xtab', cats: m.items, series: m.choices, count: m.count, catTitle: lang === 'en' ? 'Item' : '設問', seriesTitle: lang === 'en' ? 'Response' : '回答' };
+      else m = { type: 'xtab', cats: m.items, series: m.choices, count: m.count, catTitle: st.auto ? '' : lang === 'en' ? 'Item' : '設問', seriesTitle: lang === 'en' ? 'Response' : '回答' };
     }
     if (kx === 'dotcmp' && m0.type === 'xtab') m = flip(m);
     if (kx === 'strip') m = { type: 'xtab', cats: [''], series: m.cats, count: [m.count.map(function (r) { return r[0]; })], catTitle: '', seriesTitle: m.catTitle };
@@ -290,7 +323,7 @@
     // 並べ替える前の系列の並び（配色の色を、並べ替えても変えないために使う）
     var origS = PIEISH[kx] && m0.type === 'freq' ? m0.cats : kx === 'dotcmp' && m0.type === 'xtab' ? m0.cats : kx === 'diffhist' ? null : m0.type === 'items' ? (FLIP[kind] ? m0.items : m0.choices) : m0.type === 'words' ? null : m0.series;
     // 凡例に出す系列の名前（作業ウィンドウや凡例のダブルクリックで変えた名前）。色は元の名前にひも付けたまま
-    var names = st.legNames || {}, dispS = (m.series || []).map(function (s) { return names[s] ? names[s] : s; });
+    var names = st.legNames || {}, dispS = (m.series || []).map(function (s) { return names[s] ? names[s] : st.auto && m0.type === 'items' && FLIP[kind] ? cleanTitle(s) : s; });
     // 値のラベルに書く内容：value＝軸と同じ値、pct＝割合、n＝人数（件数）、both＝割合と人数の両方
     function labelParts(cnt, pc, countAxis) {
       var w = st.labelWhat || 'value', ps = pc.toFixed(dec) + '%', ns = String(cnt);
@@ -335,7 +368,8 @@
       function g(k) { return b[k] !== undefined && b[k] !== null ? b[k] : a[k]; }
       return { fill: f, bc: g('bc'), bw: g('bw'), lw: g('lw'), dash: g('dash'), mk: g('mk'), ms: g('ms'), op: g('op'), at: ' data-sk="' + esc(sk) + '"' + (ck !== null && ck !== undefined ? ' data-ck="' + esc(ck) + '"' : '') };
     }
-    function edge(q, dw, dc) { var w = q && isNum(q.bw) ? +q.bw : dw; return w > 0 ? ' stroke="' + (q && q.bc || dc || '#000000') + '" stroke-width="' + w + '"' : ''; }
+    var EDGE = (PALETTES[st.palette] || {}).smart && st.auto && (kind === 'stack100' || kind === 'stack' || kind === 'pie' || kind === 'group' || kind === 'bar' || kind === 'hist' || kx === 'diverge' || kx === 'mosaic' || kx === 'panels') ? '#FFFFFF' : '#000000';   // 標準の配色では、棒の区切りを白い細線にする
+    function edge(q, dw, dc) { var w = q && isNum(q.bw) ? +q.bw : dw; return w > 0 ? ' stroke="' + (q && q.bc || dc || EDGE) + '" stroke-width="' + w + '"' : ''; }
     // 点の形。r は円の半径
     function mark(shape, x, y, r, attr) {
       if (shape === 'none') return;
@@ -354,8 +388,14 @@
     }
     var tickPad = (st.tickDir === 'out' ? (+st.tickLen || 4) : 0) + 3;
 
+    // 縦の棒で分類の名前が語の途中で切れるか 4 行以上になるとき、棒が込み合うときは横向きの棒にする（向きを自分で選んだ図は変えない）
+    if (st.auto && !st.orientSet && st.orient === 'v' && !ext && kx !== 'pareto' && ['stack100', 'stack', 'group', 'bar', 'mean', 'box', 'coef'].indexOf(kind) >= 0 && m.cats && m.cats.length > 1 && !m.time) {
+      var nv = m.cats.length, sv = Math.max(1, (m.series || []).length), gv = kind === 'group' || kind === 'bar' ? sv : 1, avV = (W - 70 - (sv > 1 && st.legend === 'right' ? Math.min(W * 0.32, maxOf(m.series.map(function (z) { return tw(z, st.fsLegend, st); }))) + 40 : 0)) / nv;
+      var stV = maxOf(m.cats.map(function (c) { return minW(c, st.fsTick, st); })), lnV = maxOf(m.cats.map(function (c) { return wrap(c, Math.max(avV - 6, stV), st.fsTick, st).length; }));
+      if (stV > avV - 4 || lnV > 3 || (gv > 1 && avV * 0.7 / gv < 9)) st.orient = 'h';
+    }
     // 選択肢が多いときは、文字や棒が重ならない大きさまで広げる（「自動で広げる」がオンのとき）
-    if (st.fit !== false && m.cats && m.cats.length && kind !== 'scatter' && (kind !== 'line' || kx === 'line') && (!ext || ext.rows)) {
+    if (st.fit !== false && !(st.auto && m.time) && m.cats && m.cats.length && kind !== 'scatter' && (kind !== 'line' || kx === 'line') && (!ext || ext.rows)) {
       var nC = m.cats.length, nS = Math.max(1, (m.series || []).length), lhF = st.fsTick * 1.25, extraN = (st.showN && m.type === 'xtab' && kind !== 'heat') ? 1 : 0;
       var grp = (kind === 'group' || kind === 'bar' || (ext && ext.grp)) ? nS : 1, bw = Math.max(10, Math.min(100, +st.barW || 70)) / 100;
       var chrome = 22 + (st.fsTick + 8) + st.fsAxis * 1.5 + ((st.legend === 'top' || st.legend === 'bottom') && nS > 1 ? st.fsLegend * 1.25 + 12 : 0);
@@ -370,7 +410,8 @@
         H = Math.max(H, Math.ceil(chrome + nHd * (st.fsTick * 1.25 + 13) + nC * Math.max(labMax, (grp * (st.labels ? st.fsLabel + 3 : 8)) / bw, 22)));
       } else {
         var perBar = st.labels ? Math.max(st.fsLabel + 4, grp > 1 ? 14 : 30) : 8;
-        W = Math.max(W, Math.ceil(70 + (nS > 1 && st.legend === 'right' ? W * 0.25 : 0) + nC * Math.max(grp * perBar / bw, 34)));
+        var phr = st.auto ? Math.min(150, maxOf(m.cats.map(function (c) { return minW(c, st.fsTick, st); })) + 8) : 34;
+        W = Math.max(W, Math.ceil(70 + (nS > 1 && st.legend === 'right' ? W * 0.25 : 0) + nC * Math.max(grp * perBar / bw, 34, phr)));
         // 積み上げた棒で、区切りが狭くて棒の右へ引き出す数値があるときは、その場所の分だけ広げる（元の幅の 1.7 倍まで）
         if ((kind === 'stack100' || kind === 'stack') && st.labels && st.labelOut !== false) {
           var rtW = m.count.map(function (r) { return sum(r); }), mxT = kind === 'stack' ? maxOf(rtW) : 0, wmW = 0, nar = false;
@@ -472,7 +513,7 @@
     }
     if (ext) ext.draw(envOf()); else if (kind === 'heat') drawHeat(); else if (kind === 'scatter') drawScatter(); else if (kind === 'pie') drawPie(); else if (kind === 'hist') drawHist(); else if (kind === 'map') drawMap(); else if (kind === 'cloud') drawCloud(); else if (kind === 'net') drawNet(); else drawAxes();
     drawLegend(plot);
-    return { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + (defs.length ? '<defs>' + defs.join('') + '</defs>' : '') + o.join('') + '</svg>', w: W, h: H, kind: BASE[kx] || ext ? kx : kind, omitted: omitted, outside: outside };
+    return { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + (defs.length ? '<defs>' + defs.join('') + '</defs>' : '') + o.join('') + '</svg>', w: W, h: H, kind: BASE[kx] || ext ? kx : kind, omitted: omitted, outside: outside, orient: st.orient };
 
     // 新しい図（chart2.js）に渡す道具
     function envOf(sizing) {
@@ -514,7 +555,7 @@
         var th = maxOf(tl.map(function (l) { return l.length; })) * lhT + (n > 1 ? 4 : 0), r = Math.min(cw - 10, ch - th - 10) / 2;
         if (!best || r > best.r) best = { c: c, rows: rows, cw: cw, ch: ch, tl: tl, th: th, r: r };
       }
-      var R = Math.max(8, best.r), sw = st.lwBar > 0 ? st.lwBar : 1, sc = st.lwBar > 0 ? '#000000' : '#FFFFFF', outB = [];
+      var R = Math.max(8, best.r), sw = st.lwBar > 0 ? st.lwBar : 1, sc = st.lwBar > 0 ? EDGE : '#FFFFFF', outB = [];
       m.pies.forEach(function (p, k) {
         var col = k % best.c, row = Math.floor(k / best.c), cx = x0 + best.cw * (col + 0.5), cyTop = y0 + best.ch * row, cy = cyTop + best.th + (best.ch - best.th) / 2;
         best.tl[k].forEach(function (l, j) { T(cx, cyTop + st.fsTick + j * lhT, l, { anchor: 'middle', bold: j < best.tl[k].length - (st.showN && n > 1 ? 1 : 0), at: n > 1 ? ' data-cl="' + esc(p.title) + '"' : '' }); });
@@ -556,7 +597,7 @@
       var rowTot = isBox ? [] : m.count.map(function (r) { return sum(r); });
       var mode = kind === 'stack100' ? 'pct' : kind === 'stack' ? 'count' : (st.value === 'count' ? 'count' : 'pct');
       var colTot = isBox ? [] : (m.series || []).map(function (_, j) { return sum(m.count.map(function (r) { return r[j]; })); });
-      var HD = headsOf(m, st.orient !== 'v' && !isLine && !isBox && kx !== 'strip'), hdH = Math.round(st.fsTick * 1.25 + 13), dn = HD.name;
+      var HD = headsOf(m, st.orient !== 'v' && !isLine && !isBox && kx !== 'strip'), hdH = Math.round(st.fsTick * 1.25 + 13), dn = st.auto && m0.type === 'items' && !FLIP[kind] ? function (c) { return cleanTitle(HD.name(c)); } : HD.name;
       function pctOf(i, j) { return m.type === 'multi' ? m.pct[i][j] * 100 : m.type === 'freq' ? (m.base ? m.count[i][j] / m.base * 100 : 0) : m.pctCol ? (colTot[j] ? m.count[i][j] / colTot[j] * 100 : 0) : (rowTot[i] ? m.count[i][j] / rowTot[i] * 100 : 0); }
       function val(i, j) { return mode === 'count' ? m.count[i][j] : pctOf(i, j); }
       var stacked = kind === 'stack100' || kind === 'stack', hi = 0, sc, vAuto;
@@ -646,7 +687,7 @@
         var b0 = (horiz ? y0 + HD.off[c] * hdH : x0) + band * c + (band - thick) / 2 + shiftB, outL = [], mid = b0 + thick / 2;
         if (HD.t[c]) T(x0 - tickPad - 1 - Math.min(maxOf(labs.map(function (l) { return maxOf(l.map(function (s) { return tw(s, st.fsTick, st); })); })), cw + 20), b0 - (band - thick) / 2 - hdH + st.fsTick + 4, HD.t[c], { bold: true, halo: true, at: ' data-head="' + esc(m.cats[c]) + '"' });
         if (c % skipK === 0) { if (horiz) TL(x0 - tickPad - 1, mid - (labs[c].length - 1) * lhT / 2 + st.fsTick * 0.35, labs[c], { anchor: 'end', at: clAt(c) }); else TL(mid, y1 + tickPad + st.fsTick * 0.9, labs[c], { anchor: 'middle', at: clAt(c) }); }
-        if (isBox && kx === 'violin') { var bv = m.box[c]; window.Chart.violin(envOf(), bv, mid, thick / 2, pos, horiz, PS('box', m.cats[c], seriesColors(['box'], st)[0]), m.cats[c] + _t('：中央値 {0}（第1四分位 {1}、第3四分位 {2}、n = {3}）', bv.stats[2], bv.stats[1], bv.stats[3], bv.n)); continue; }
+        if (isBox && kx === 'violin') { var bv = m.box[c]; window.Chart.violin(envOf(), bv, mid, thick / 2, pos, horiz, PS('box', m.cats[c], boxCol()), m.cats[c] + _t('：中央値 {0}（第1四分位 {1}、第3四分位 {2}、n = {3}）', bv.stats[2], bv.stats[1], bv.stats[3], bv.n)); continue; }
         if (isBox) { (kind !== 'box' ? drawMean : drawBox)(m.box[c], b0, thick, mid, pos, horiz, m.cats[c]); continue; }
         if (isLine) { for (var s0 = 0; s0 < ns; s0++) { (lines[s0] = lines[s0] || []).push([mid, pos(val(c, s0)), m.cats[c] + (ns > 1 ? ' / ' + dispS[s0] : '') + _t('：') + m.count[c][s0] + (mode === 'count' ? '' : _t('（{0}%）', pctOf(c, s0).toFixed(1)))]); } continue; }
         var acc = 0;
@@ -703,8 +744,9 @@
       if (horiz) { drawBottomTitle(bL, (x0 + x1) / 2, 'vTitle', vTitle); drawSideTitle(sL, (y0 + y1) / 2, 'cTitle', cTitle); }
       else { drawBottomTitle(bL, (x0 + x1) / 2, 'cTitle', cTitle); drawSideTitle(sL, (y0 + y1) / 2, 'vTitle', vTitle); }
     }
+    function boxCol() { var c = seriesColors(['box'], st)[0]; return (PALETTES[st.palette] || {}).smart && c === PALETTES.std.cat[0] ? '#93BEE0' : c; }   // 中央値の線が見えるように、箱は淡い色にする
     function drawBox(b, b0, thick, mid, pos, horiz, name) {
-      var s = b.stats, q = PS('box', name, seriesColors(['box'], st)[0]), col = q.fill, w = Math.max(0.5, st.lwAxis), tip = name + _t('：中央値 {0}（第1四分位 {1}、第3四分位 {2}、n = {3}）', s[2], s[1], s[3], b.n);
+      var s = b.stats, q = PS('box', name, boxCol()), col = q.fill, w = Math.max(0.5, st.lwAxis), tip = name + _t('：中央値 {0}（第1四分位 {1}、第3四分位 {2}、n = {3}）', s[2], s[1], s[3], b.n);
       var p = s.map(pos), c1 = b0 + thick * 0.25, c2 = b0 + thick * 0.75;
       function dot(cx, cy) { o.push('<circle cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="2.5" fill="none" stroke="#000000" stroke-width="' + w + '"/>'); }
       // 軸の範囲の外：外れ値の点は描かずに数え、ひげの端の横線は描かない（範囲の端で切れていることが分かるように）
@@ -801,7 +843,7 @@
       if (vert) {
         o.push('<rect x="' + r1(bx) + '" y="' + r1(byy) + '" width="' + bt + '" height="' + r1(bl) + '" fill="none" stroke="#000000" stroke-width="' + bwL + '"/>');
         ticksV.forEach(function (tv) { var yy = byy + bl * (1 - tOf(tv)); line(bx + bt, yy, bx + bt + 3, yy, bwL); T(bx + bt + 6, yy + st.fsTick * 0.35, fmtTick(tv), {}); });
-        T(W - 8, byy + bl / 2, fitText0(barLab, bl + 30, st.fsTick, st), { anchor: 'middle', rot: 90 });
+        T(W - Math.max(8, st.fsTick * 0.95), byy + bl / 2, fitText0(barLab, bl + 30, st.fsTick, st), { anchor: 'middle', rot: 90 });
       } else {
         o.push('<rect x="' + r1(bx) + '" y="' + r1(byy) + '" width="' + r1(bl) + '" height="' + bt + '" fill="none" stroke="#000000" stroke-width="' + bwL + '"/>');
         ticksV.forEach(function (tv) { var xx = bx + bl * tOf(tv); line(xx, byy + bt, xx, byy + bt + 3, bwL); T(xx, byy + bt + 5 + st.fsTick * 0.85, fmtTick(tv), { anchor: 'middle' }); });
@@ -1028,5 +1070,5 @@
       img.src = url;
     });
   }
-  window.Chart = { PATTERNS: PATTERNS, SEP: SEP, parsePat: parsePat, patBody: patBody, solidOf: solidOf, styled: styled, patInk: patInk, ordered: ordered, dimsOf: dimsOf, dimNames: dimNames, colorsFor: colorsFor, colorMode: colorMode, colorKeys: colorKeys, defaults: defaults, model: model, kinds: kinds, kindOf: kindOf, seriesFor: seriesFor, render: render, toPng: toPng, seriesColors: seriesColors, swatches: swatches, heatColor: heatColor, PALETTES: PALETTES, KIND_NAMES: KIND_NAMES, nice: nice, lerp: lerp, crc32: crc32, inkOn: inkOn };
+  window.Chart = { cleanTitle: cleanTitle, serIsOrd: serIsOrd, PATTERNS: PATTERNS, SEP: SEP, parsePat: parsePat, patBody: patBody, solidOf: solidOf, styled: styled, patInk: patInk, ordered: ordered, dimsOf: dimsOf, dimNames: dimNames, colorsFor: colorsFor, colorMode: colorMode, colorKeys: colorKeys, defaults: defaults, model: model, kinds: kinds, kindOf: kindOf, seriesFor: seriesFor, render: render, toPng: toPng, seriesColors: seriesColors, swatches: swatches, heatColor: heatColor, PALETTES: PALETTES, KIND_NAMES: KIND_NAMES, nice: nice, lerp: lerp, crc32: crc32, inkOn: inkOn };
 })();

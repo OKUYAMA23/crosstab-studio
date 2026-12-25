@@ -76,6 +76,10 @@
         if (miss.length) fail('Unknown options for column ' + x.col + ': ' + miss.join(', '));
         x.cats.sort(function (a, b) { var i = o.order.indexOf(a.v), j = o.order.indexOf(b.v); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
       }
+      if (o.scale !== undefined) {                                             // 数字だけの回答の意味 { "1": "全くしない", "5": "必ずする" }
+        if (o.scale !== null && !A.isScale(x)) fail('scale can be used only for ordered columns whose options are numbers (column ' + x.col + ').');
+        var sm = {}; Object.keys(o.scale || {}).forEach(function (k) { if (String(o.scale[k]).trim()) sm[A.digit(k)] = String(o.scale[k]).trim(); }); A.setScale(x, sm);
+      }
       if (o.scoring) {
         var sc = o.scoring; if (typeof sc === 'string') sc = { mode: sc };
         if (['desc', 'asc', 'custom'].indexOf(sc.mode) < 0) fail('scoring.mode must be desc, asc or custom.');
@@ -190,7 +194,7 @@
         tab.opts[k] = od.kind === 'check' ? !!val : val;
       });
       if (spec.name) { tab.name = String(spec.name); tab.nameAuto = false; }
-      if (spec.figure) Object.assign(tab.figs[0], spec.figure);
+      if (spec.figure) { Object.assign(tab.figs[0], spec.figure); if (spec.figure.orient) tab.figs[0].orientSet = true; }
       if (spec.inReport === false) tab.checked = false;
       if (spec.holmGroup !== undefined && spec.holmGroup !== null && String(spec.holmGroup).trim()) tab.holmGroup = String(spec.holmGroup).trim();
     }, { quiet: true }); } catch (e) { S.P = JSON.parse(before); S.undo.pop(); A.render(); throw e; }   // 指定に誤りがあれば、作りかけの解析を残さない

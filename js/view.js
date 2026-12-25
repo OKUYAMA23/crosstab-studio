@@ -31,6 +31,7 @@
     var o = sc === 'fig' ? A.curFig() : sc === 'tbl' ? t && t.table : sc === 'tst' ? t && t.tstyle : sc === 'opt' ? t && t.opts : sc === 'tab' ? t : sc === 'set' ? S.P.settings : sc === 'rep' ? S.P.report : sc === 'proj' ? S.P : sc === 'ui' ? S.ui : null;
     if (!o) return undefined;
     if (path === 'fig.fsAll') return o.fsTick;
+    if (path === 'fig.orient' && o.auto && !o.orientSet && o.orient === 'v') { var rO = S.results[t.id], mO = rO && Chart.model(rO); return mO ? Chart.render(mO, o, S.P.settings.figLang).orient : o.orient; }
     return o[k];
   }
   function rbToggle(path, name, ic, tip, off) { var on = !!get(path); if (ic === 'check') ic = on ? 'checkall' : 'uncheck'; return rbSmall({ toggle: path, name: name, ic: ic, tip: tip, on: on, off: off }); }
@@ -574,7 +575,9 @@
       return '<div class="md-tblwrap" data-tbl="' + tab.id + ':' + ti + '">' + tableHtml(t, tab.tstyle,
         _t('<div class="md-th md-th-e" data-h="e" data-tip="ドラッグで表の幅を変えます。"></div><div class="md-th md-th-s" data-h="s" data-tip="ドラッグで行の高さを変えます。"></div><div class="md-th md-th-se" data-h="se" data-tip="ドラッグで表の幅と行の高さを変えます。ダブルクリックで元の大きさに戻します。"></div>')) + '</div>';
     }).join('') + '</div></div>';
-    var figs = figsOf(tab, res);
+    var figs = figsOf(tab, res), bare = [];
+    A.def(tab.type).slots.forEach(function (sd) { var sl = tab.slots[sd.id]; if (sl && (sl.cats || []).length && !sl.as && !A.autoNumeric(A.v(A.slotCols(sl)[0]), sd)) A.slotCols(sl).forEach(function (c) { var x = A.v(c); if (A.isScale(x) && !x.scale && sl.cats.some(function (k) { return k.on && k.label === k.v; }) && bare.indexOf(x) < 0) bare.push(x); }); });
+    if (Chart.model(res) && bare.length) h += '<div class="md-aswarn">' + esc(_t('「{0}」の回答は数字だけなので、図と表だけでは意味が伝わりません。', bare[0].label)) + ' <button class="md-btn md-btn-sm" data-act="goScale" data-arg="' + bare[0].col + '">' + _t('数字の意味を入れる') + '</button></div>';
     if (Chart.model(res)) {
       h += _t('<div class="md-block"><div class="md-block-head">図<span class="md-sp"><button class="md-btn md-btn-sm" data-act="addFigTo" data-arg="{0}" data-tip="別の種類の図をもう 1 つ足します。">＋ 図を追加</button></span></div><div class="md-block-body">', tab.id);
       figs.forEach(function (fg, k) {
@@ -744,6 +747,10 @@
         x.type === 'multi' ? _t('<label class="md-field"><span>回答の区切り</span><select data-var="delim">') + options([[';', _t('セミコロン（;）')], [', ', _t('カンマと空白（, ）')], [_t('、'), _t('読点（、）')]], x.delim) + '</select></label>' : '<span></span>'),
       hint(_t('表示名は図・表・報告書に出ます。短く書き直すと読みやすくなります。'))) +
       sec(_t('質問文'), '<div class="md-hint" style="color:var(--t-1e2f26);white-space:pre-wrap">' + esc(x.header) + '</div>');
+    if (A.isScale(x)) h += sec(_t('数字の意味'), hint(x.scale ? _t('図・表・文では数字の代わりにこの言葉を使います。検定や平均の計算は変わりません。') : _t('回答が数字だけなので、このままでは図を見た人に意味が伝わりません。')) +
+      A.scaleNums(x).map(function (n) { return '<label class="md-field md-scalew"><span>' + n + '</span><input type="text" data-scalew="' + n + '" value="' + esc(x.scale && x.scale[n] || '') + '"></label>'; }).join('') +
+      _t('<label class="md-field"><span>フォームの文から読み取る</span><textarea class="md-in" id="scale_src" rows="4" placeholder="例：1：全くしない　2：あまりしない　3：どちらともいえない　4：だいたいする　5：必ずする"></textarea></label><div class="md-row"><button class="md-btn md-btn-primary" data-act="scaleRead">読み取る</button>{0}</div>', x.scale ? _t('<button class="md-btn" data-act="scaleSame" data-tip="同じ範囲の数字で答えていて、まだ意味の入っていない列すべてに同じ言葉を入れます。">ほかの列にも使う</button>') : '') +
+      hint(_t('Google フォームの CSV には質問の題だけが入り、説明や均等目盛の両端の言葉は入りません。フォームの画面の文をすべてコピーして貼り付けると、数字で答える質問をまとめて読み取ります。')));
     if (A.isCat(x)) h += sec(_t('回答の内訳（{0} 人が回答）', x.n), x.type === 'multi' ? x.cats.map(function (c) {
       return '<div class="md-bar" data-tip="' + esc(c.v) + '"><span class="md-bl">' + esc(c.v) + '</span><span class="md-bb"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><span class="md-bn">' + c.n + '</span></div>';
     }).join('') : orderList('var:' + x.col, x.cats.map(function (c) { return { id: c.v, label: c.v, extra: '<span class="md-bb"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><span class="md-bn">' + c.n + '</span>' }; })) + (x.type !== 'multi' ? _t('<div class="md-row" style="margin-top:6px"><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="rev" data-tip="選択肢の並びを逆にします。">逆の順</button><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="count" data-tip="人数の多い選択肢から並べます。">人数の多い順</button><button class="md-btn md-btn-sm" data-act="varOrder" data-arg="auto" data-tip="データを読み込んだときの並びに戻します。">自動の並び</button></div>') : ''), hint(x.type === 'ordinal' ? _t('段階の順に並べてください。選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かします。並びはこの列を使う解析の表と図にもすぐ反映されます。点の付け方は下の「配点」で選べます。') : x.type === 'multi' ? _t('複数回答は選択肢ごとに選んだ人数を数えます。') : _t('並びは表や図の順番になります。選択肢をクリックして選び、上のボタン（または Alt＋↑↓）で動かすと、この列を使う解析の表と図にもすぐ反映されます。')),
@@ -899,7 +906,7 @@
       sigOk(m, kind) ? hint(m.pairs ? _t('有意だった組み合わせだけをかっこと * で示します。3 群以上は多重比較の補正後の p 値を使います。') : m.catp ? _t('補正後の p 値が有意な項目の名前に * を付けます。') : _t('この解析では有意な組み合わせがありません。')) : '',
       omit ? hint(_t('場所が足りないため、{0} か所の値のラベルを省いています。図を大きくするか、数値の文字を小さくしてください。', omit)) : '');
     if (headOk(m, st, kind)) h += headSec(m, st);
-    h += sec(_t('書式の使い回し'), _t('<div class="md-row"><button class="md-btn" data-act="figDefault" data-tip="文字・線・色・大きさの設定を、これから作る図の最初の状態にします。">これからの図の既定にする</button><button class="md-btn" data-act="figApplyAll" data-tip="文字・線・色・凡例・目盛りの設定を、すべての図にそろえます。">すべての図にそろえる</button><button class="md-btn" data-act="figReset">最初の状態に戻す</button></div>'));
+    h += sec(_t('書式の使い回し'), _t('<div class="md-row"><button class="md-btn" data-act="figDefault" data-tip="文字・線・色・大きさの設定を、これから作る図の最初の状態にします。">これからの図の既定にする</button><button class="md-btn" data-act="figApplyAll" data-tip="文字・線・色・凡例・目盛りの設定を、すべての図にそろえます。">すべての図にそろえる</button><button class="md-btn" data-act="figReset">最初の状態に戻す</button></div>') + _t('<div class="md-row"><button class="md-btn" data-act="figAuto" data-tip="配色・文字の大きさ・棒の向きと、表のデザインを初期設定にそろえます。前の版で作ったプロジェクトの図を直すときに使います。">すべての図と表を自動で整える</button></div>'));
     return h;
   }
   // 有意差の印を出せる図か（2 群の間のかっこ＝平均・箱ひげ、分類の名前の * ＝項目ごとに検定した解析）
@@ -1015,12 +1022,12 @@
   function defaultsSec() {
     var mode = A.defMode(), c = A.customGet(), base = A.baseProject();
     var cs = c ? c.settings || {} : base.settings, cr = c ? c.report || {} : base.report;
-    var pal = c && c.figDefault && c.figDefault.palette || '', des = c && c.tstyleDefault && c.tstyleDefault.design || 'grid';
+    var pal = c && c.figDefault && c.figDefault.palette || '', des = c && c.tstyleDefault && c.tstyleDefault.design || 'three';
     var seg = function (v, label) { return '<button class="md-btn' + (mode === v ? ' md-btn-primary' : '') + '" data-act="defMode" data-arg="' + v + '"' + (v === 'custom' && !c ? ' disabled' : '') + '>' + label + '</button>'; };
     var sel = function (key, cur, list) { return '<select data-cust="' + key + '">' + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
     var groups = {}, order = [];
-    Object.keys(Chart.PALETTES).forEach(function (k) { var p = Chart.PALETTES[k]; if (p.hide) return; if (!groups[p.group]) { groups[p.group] = []; order.push(p.group); } groups[p.group].push(k); });
-    var palSel = '<select data-cust="palette"><option value=""' + (pal ? '' : ' selected') + _t('>初期のまま（グレー）</option>') + order.map(function (g) { return '<optgroup label="' + esc(_t(g)) + '">' + groups[g].map(function (k) { return '<option value="' + k + '"' + (k === pal ? ' selected' : '') + '>' + esc(_t(Chart.PALETTES[k].name)) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>';
+    Object.keys(Chart.PALETTES).forEach(function (k) { var p = Chart.PALETTES[k]; if (p.hide || k === 'std') return; if (!groups[p.group]) { groups[p.group] = []; order.push(p.group); } groups[p.group].push(k); });
+    var palSel = '<select data-cust="palette"><option value=""' + (pal ? '' : ' selected') + _t('>初期のまま（標準）</option>') + order.map(function (g) { return '<optgroup label="' + esc(_t(g)) + '">' + groups[g].map(function (k) { return '<option value="' + k + '"' + (k === pal ? ' selected' : '') + '>' + esc(_t(Chart.PALETTES[k].name)) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>';
     var row = function (label, ctl) { return '<tr><th class="md-rh" style="text-align:left;white-space:nowrap">' + label + '</th><td style="text-align:left">' + ctl + '</td></tr>'; };
     var d = c ? new Date(c.savedAt || 0) : null;
     var editor = '<table class="md-t0 md-custed" style="width:100%;margin:6px 0">' +
