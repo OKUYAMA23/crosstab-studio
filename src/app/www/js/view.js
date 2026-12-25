@@ -83,11 +83,11 @@
   // 配色の一覧（濃淡・2 方向・多色・白黒）。only：出す種類を絞る
   function paletteGallery(path, cur, only, seed) {
     var groups = {}, order = [];
-    Object.keys(Chart.PALETTES).forEach(function (k) { var p = Chart.PALETTES[k]; if (only && only.indexOf(p.group) < 0) return; if (p.hide && cur !== k) return; if (!groups[p.group]) { groups[p.group] = []; order.push(p.group); } groups[p.group].push(k); });
+    Object.keys(Chart.PALETTES).forEach(function (k) { var p = Chart.PALETTES[k]; if (only && only.indexOf(p.group) < 0 && !(k === 'std' && path === 'fig.palette')) return; if (p.hide && cur !== k) return; if (!groups[p.group]) { groups[p.group] = []; order.push(p.group); } groups[p.group].push(k); });
     order.sort(function (a, b) { return (b === '多色') - (a === '多色'); });   // 色の多い配色を先に見せる
     return order.map(function (g) {
       return '<div class="md-pal-g">' + esc(_t(g)) + '</div><div class="md-pals">' + groups[g].map(function (k) {
-        var P = Chart.PALETTES[k], sw = Chart.swatches(k, P.cat ? Math.min(8, P.cat.length) : P.pat ? 6 : 7, seed);
+        var P = Chart.PALETTES[k], sw = only && P.cat ? [0, 1, 2, 3, 4, 5, 6].map(function (i) { return Chart.heatColor({ palette: k }, 'row', 1 - i / 6); }) : Chart.swatches(k, P.cat ? Math.min(8, P.cat.length) : P.pat ? 6 : 7, seed);
         return '<button class="md-palbtn' + (cur === k ? ' on' : '') + '" data-radio="' + path + '" data-val="' + k + '" data-tip="' + esc(_t(P.name) + (P.tip ? _t('：') + _t(P.tip) : '')) + '"><span class="md-palsw">' + sw.map(function (c) { return '<i style="background:' + patCss(c) + '"></i>'; }).join('') + '</span><span class="md-palname">' + esc(_t(P.name)) + '</span></button>';
       }).join('') + '</div>';
     }).join('');

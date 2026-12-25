@@ -12,7 +12,9 @@
   };
   // 軸の意味が変わる図へ切り替えたときは、軸の範囲と名前を自動に戻す（前の図の範囲が残って、何も描かれないのを防ぐ）
   var FAM = {}; [['v', 'box boxpt violin mean slope'], ['m', 'meanbar'], ['h', 'hist'], ['x', 'diffhist'], ['d', 'density'], ['e', 'ecdf'], ['q', 'qq'], ['s', 'scatter scatband bubble'], ['c', 'coef coefbar'], ['r', 'residbar'], ['n', 'scree'], ['l', 'loadbar'], ['k', 'corr'], ['g', 'diverge'], ['f', 'flow'], ['t', 'heat']].forEach(function (z) { z[1].split(' ').forEach(function (k) { FAM[k] = z[0]; }); });
-  A.figKindChanged = function (f, from, to) { if ((FAM[from] || 'p') === (FAM[to] || 'p')) return; f.min = f.max = f.step = f.xMin = f.xMax = f.xStep = null; f.vTitle = null; f.cTitle = null; };
+  // 0.22 までの版の初期の色（グレーと Okabe-Ito）のままの図か。図を足すときは今の初期設定で作り、色分けの表に変えるときは今の初期の色にする
+  A.oldLook = function (f) { return f.auto === false && (f.palette === 'gray' || f.palette === 'cud') && !(f.colors && Object.keys(f.colors).length) && f.colorMode !== 'palette'; };
+  A.figKindChanged = function (f, from, to) { if (to === 'heat' && from !== 'heat' && A.oldLook(f)) f.palette = 'std'; if ((FAM[from] || 'p') === (FAM[to] || 'p')) return; f.min = f.max = f.step = f.xMin = f.xMax = f.xStep = null; f.vTitle = null; f.cTitle = null; };
   A.act.figKind = function (k) {
     var t = A.curTab(), f = A.curFig(), m = t && Chart.model(S.results[t.id]); if (!f || !m || Chart.kinds(m).indexOf(k) < 0) return;
     var from = Chart.kindOf(m, f); remember(k); A.closeModal(); A.commit(function () { f.kind = k; A.figKindChanged(f, from, k); });

@@ -189,7 +189,7 @@
     if (by === 'resid') return rampAt((p.div || PALETTES.rdbu.div), t);
     if (p.ramp) { var r = p.ramp.slice().reverse(); return p.full ? rampAt(r, t) : rampAt(r, t * 0.92); }
     if (p.div) return rampAt(p.div.slice(Math.floor(p.div.length / 2)), t);
-    if (p.smart) return lerp('#FFFFFF', p.cat[0], t * 0.92);
+    if (p.cat) return lerp('#FFFFFF', p.cat[0], t * 0.92);                       // 多色の配色では、その配色の最初の色を濃淡にする
     return lerp('#FFFFFF', '#2B2B2B', t * 0.85);
   }
   function nice(lo, hi, n) {

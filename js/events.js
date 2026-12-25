@@ -312,7 +312,7 @@
   function addFig(tab, kind) {
     var m = Chart.model(resOf(tab)); if (!m) return;
     var kinds = Chart.kinds(m), used = tab.figs.map(function (f) { return Chart.kindOf(m, f); }), next = kinds.find(function (k) { return used.indexOf(k) < 0; }) || kinds[0]; next = kind || Chart.recKinds(m).find(function (k) { return used.indexOf(k) < 0; }) || next;
-    A.commit(function () { var f = tab.figs.length ? A.clone(tab.figs[tab.figs.length - 1]) : A.newFig(); f.kind = next; f.colors = {}; f.vTitle = null; f.cTitle = null; f.min = f.max = f.step = null; f.w = 560; f.h = 340; f.fit = true; tab.figs.push(f); }, { quiet: true });
+    A.commit(function () { var last = tab.figs[tab.figs.length - 1], f = last && !A.oldLook(last) ? A.clone(last) : A.newFig(); if (last) { f.value = last.value; f.orient = last.orient; } f.kind = next; f.colors = {}; f.vTitle = null; f.cTitle = null; f.min = f.max = f.step = null; f.w = 560; f.h = 340; f.fit = true; tab.figs.push(f); }, { quiet: true });
     S.ui.sel = tab.id; S.ui.selFig = tab.figs.length - 1; S.ui.rtab = 'figure'; A.render();
   }
   function delFig(tab, k) { if (!tab.figs[k]) return; A.commit(function () { tab.figs.splice(k, 1); }, { quiet: true }); S.ui.selFig = Math.max(0, Math.min(S.ui.selFig, tab.figs.length - 1)); A.render(); A.toast(_t('図を削除しました。Ctrl+Z で元に戻せます。')); }
@@ -488,7 +488,7 @@
     pickPath: function (arg, el) { var r = el.getBoundingClientRect(), none = arg === 'tst.headFill' || arg === 'tst.stripe'; colorPop(Math.min(r.left, window.innerWidth - 250), r.bottom + 2, function (c) { if (c || none) setPath(arg, c); }, none ? _t('色を付けない') : null); },
     palettePop: function (arg, el) {
       closePop(); var r = el.getBoundingClientRect(), d = document.createElement('div'), fig = A.curFig(), tab = A.curTab(), m = Chart.model(resOf(tab));
-      var only = arg === 'tst.heatPal' || (fig && m && Chart.kindOf(m, fig) === 'heat') ? [_t('濃淡'), _t('2 方向')] : null;
+      var only = arg === 'tst.heatPal' || (fig && m && Chart.kindOf(m, fig) === 'heat') ? ['濃淡', '2 方向'] : null;
       d.className = 'md-palpop'; d.innerHTML = A.paletteGallery(arg, A.get(arg), only); document.body.appendChild(d); place(d, r.left, r.bottom + 2);
     },
     clearColors: function () { var f = A.curFig(); A.commit(function () { f.colors = {}; }); },
